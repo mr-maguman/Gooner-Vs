@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; media-src blob: mediastream:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'unsafe-inline'; img-src data:; media-src blob: mediastream:; connect-src https://0.peerjs.com wss://0.peerjs.com"> content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; media-src blob: mediastream:">
 <title>goon vs</title>
 <style>
 :root{
@@ -97,6 +97,22 @@ details summary{cursor:pointer;color:var(--muted)}
       <button class="btn ghost" id="outBtn" tabindex="-1" hidden>Tap out</button>
     </section>
 
+    <section class="card" id="roomCard">
+      <div class="row"><b>Room</b><span class="muted" id="roomInfo">Not in a room</span></div>
+      <label class="muted" style="display:grid;gap:4px;margin-top:10px">Nickname (not your real name)
+        <input id="myName" maxlength="16" placeholder="nickname" style="font:inherit;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--text)"></label>
+      <div style="display:grid;gap:8px;margin-top:10px">
+        <button class="btn" id="makeRoom">Create room</button>
+        <button class="btn" id="joinRoom" hidden>Join room</button>
+        <input id="roomLink" readonly hidden style="font:inherit;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--text)">
+        <button class="btn ghost" id="copyLink" hidden>Copy invite link</button>
+        <button class="btn ghost" id="leaveRoom" hidden>Leave room</button>
+      </div>
+      <p class="muted" id="roomMsg" style="margin-top:8px"></p>
+      <div id="board" style="display:grid;gap:8px;margin-top:10px"></div>
+      <p id="winner" style="margin-top:10px;font-weight:700"></p>
+    </section>
+    
     <section id="result" class="card" hidden>
       <div>You lasted</div>
       <b id="resTime">00:00</b>
@@ -129,7 +145,7 @@ details summary{cursor:pointer;color:var(--muted)}
     <section class="card">
       <details>
         <summary>How the camera is used</summary>
-        <p class="muted" style="margin-top:10px">The camera only measures how much the picture changes between frames. Each frame is shrunk to a tiny grayscale image, compared with the last one, then thrown away. Nothing is recorded, saved, or sent anywhere. This page has no network access at all: its Content-Security-Policy, visible in the page source, blocks every outside connection.</p>
+        <p class="muted" style="margin-top:10px">The camera only measures how much the picture changes between frames. Each frame is shrunk to a tiny grayscale image, compared with the last one, then thrown away. Nothing is recorded, saved, or sent anywhere. In a room, only your nickname, status, movement number, and timer are shared with the other players. The page's Content-Security-Policy, visible in the page source, limits connections to the room service..</p>
       </details>
     </section>
   </div>
@@ -137,6 +153,7 @@ details summary{cursor:pointer;color:var(--muted)}
   <video id="cam" playsinline muted style="position:fixed;width:1px;height:1px;opacity:0;pointer-events:none" aria-hidden="true"></video>
 </main>
 
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script>
 (function(){
 const $ = id => document.getElementById(id);
@@ -299,6 +316,111 @@ addEventListener('keyup', e => { if(S.phase === 'running' && e.key === ' ') e.pr
 
 document.addEventListener('visibilitychange', () => { if(!document.hidden && S.phase==='running') getWake(); });
 addEventListener('pagehide', () => { stopCamera(); releaseWake(); });
+/* ===== ROOMS ===== */
+const MAX = 4, OKS = ['IDLE','IN','WARN','OUT'];
+const R = {peer:null, host:false, conns:new Map(), roster:new Map(), myId:null, timer:null};
+const clean = s => String(s||'').replace(/[^\w .\-]/g,'').trim().slice(0,16);
+const san = (p,id) => ({id:id, name:clean(p.name)||'player', s:OKS.includes(p.s)?p.s:'IDLE', lvl:Math.max(0,Math.min(100,+p.lvl||0)), ms:Math.max(0,+p.ms||0)});
+const rmsg = t => { $('roomMsg').textContent = t; };
+const hashRoom = () => { const m = location.hash.match(/^#room=([\w-]{6,40})$/); return m ? m[1] : null; };
+function mine(){
+  const now = performance.now();
+  const s = S.phase==='running' ? S.state : S.phase==='ended' ? 'OUT' : 'IDLE';
+  const ms = S.phase==='running' ? now-S.startAt : S.phase==='ended' ? S.endAt-S.startAt : 0;
+  return {id:R.myId||'me', name:clean($('myName').value)||'player', s:s, lvl:Math.round(S.cam?S.level:0), ms:Math.round(ms)};
+}
+function roomUI(inRoom){
+  $('makeRoom').hidden = inRoom;
+  $('joinRoom').hidden = inRoom || !hashRoom();
+  $('leaveRoom').hidden = !inRoom;
+  const showL = inRoom && R.host;
+  $('roomLink').hidden = !showL; $('copyLink').hidden = !showL;
+  $('roomInfo').textContent = inRoom ? (R.host ? 'You are the host' : 'In a room') : 'Not in a room';
+}
+function renderBoard(list){
+  const b = $('board'); b.textContent = '';
+  list.forEach(p => {
+    const row = document.createElement('div');
+    row.style.cssText = 'display:grid;grid-template-columns:1fr auto;gap:6px 10px;align-items:center;background:var(--bg);border-radius:12px;padding:10px';
+    const n = document.createElement('b'); n.textContent = p.name + (p.id===R.myId ? ' (you)' : '');
+    const st = document.createElement('span');
+    st.textContent = p.s==='IDLE' ? 'Ready' : p.s==='IN' ? 'In' : p.s==='WARN' ? 'Warning' : 'Out';
+    st.style.color = p.s==='OUT' ? 'var(--out)' : p.s==='WARN' ? 'var(--warn)' : p.s==='IN' ? 'var(--in)' : 'var(--muted)';
+    const bar = document.createElement('div'); bar.style.cssText = 'height:8px;border-radius:6px;background:var(--line);overflow:hidden';
+    const f = document.createElement('div'); f.style.cssText = 'height:100%;background:var(--in);width:' + p.lvl + '%';
+    bar.appendChild(f);
+    const t = document.createElement('span'); t.className = 'muted'; t.textContent = fmt(p.ms);
+    row.append(n, st, bar, t); b.appendChild(row);
+  });
+  const started = list.filter(p => p.s!=='IDLE'), active = list.filter(p => p.s==='IN' || p.s==='WARN');
+  let w = '';
+  if(started.length >= 2){ if(active.length === 1) w = 'Still in: ' + active[0].name; else if(active.length === 0) w = 'Everyone is out.'; }
+  $('winner').textContent = w;
+}
+function leave(keep){
+  clearInterval(R.timer); R.timer = null;
+  try{ R.conns.forEach(c => c.close()); }catch(e){}
+  try{ R.peer && R.peer.destroy(); }catch(e){}
+  R.peer = null; R.conns.clear(); R.roster.clear(); R.host = false; R.myId = null;
+  roomUI(false); $('board').textContent = ''; $('winner').textContent = '';
+  if(!keep) rmsg('');
+}
+function hostRoom(){
+  if(typeof Peer === 'undefined'){ rmsg('Could not load the room library.'); return; }
+  leave();
+  const id = 'gvs' + Array.from(crypto.getRandomValues(new Uint8Array(12)), b => (b%36).toString(36)).join('');
+  R.host = true; R.myId = id; rmsg('Creating room...');
+  const peer = R.peer = new Peer(id);
+  peer.on('open', () => {
+    $('roomLink').value = location.origin + location.pathname + '#room=' + id;
+    roomUI(true); rmsg('Room ready. Send the link to up to 3 friends.');
+    R.timer = setInterval(() => {
+      const list = [mine()].concat(Array.from(R.roster.values()));
+      renderBoard(list);
+      R.conns.forEach(c => { if(c.open) c.send({t:'roster', list:list}); });
+    }, 500);
+  });
+  peer.on('connection', conn => {
+    if(R.conns.size >= MAX-1){ conn.on('open', () => { conn.send({t:'full'}); setTimeout(() => conn.close(), 400); }); return; }
+    R.conns.set(conn.peer, conn);
+    conn.on('data', d => { if(d && d.t==='st') R.roster.set(conn.peer, san(d, conn.peer)); });
+    const drop = () => { R.conns.delete(conn.peer); R.roster.delete(conn.peer); };
+    conn.on('close', drop); conn.on('error', drop);
+  });
+  peer.on('error', e => { rmsg('Room error: ' + (e.type || 'unknown')); });
+}
+function joinRoom(hostId){
+  if(typeof Peer === 'undefined'){ rmsg('Could not load the room library.'); return; }
+  leave(); rmsg('Joining...');
+  const peer = R.peer = new Peer();
+  peer.on('open', id => {
+    R.myId = id;
+    const conn = peer.connect(hostId, {reliable:true});
+    conn.on('open', () => {
+      roomUI(true); rmsg('Connected.');
+      R.timer = setInterval(() => { if(conn.open) conn.send(Object.assign({t:'st'}, mine())); }, 500);
+    });
+    conn.on('data', d => {
+      if(!d) return;
+      if(d.t==='roster' && Array.isArray(d.list)) renderBoard(d.list.slice(0, MAX).map(p => san(p, String(p.id))));
+      if(d.t==='full'){ rmsg('This room is full (4 players).'); leave(true); }
+    });
+    conn.on('close', () => { rmsg('The host left the room.'); leave(true); });
+  });
+  peer.on('error', e => { rmsg(e.type==='peer-unavailable' ? 'Room not found. Ask for a new link.' : 'Connection error: ' + (e.type || 'unknown')); });
+}
+$('makeRoom').onclick = hostRoom;
+$('joinRoom').onclick = () => { const h = hashRoom(); if(h) joinRoom(h); };
+$('leaveRoom').onclick = () => leave();
+$('roomLink').onclick = e => e.target.select();
+$('copyLink').onclick = async () => {
+  try{ await navigator.clipboard.writeText($('roomLink').value); rmsg('Link copied.'); }
+  catch(e){ $('roomLink').select(); rmsg('Press and hold the link to copy it.'); }
+};
+addEventListener('hashchange', () => roomUI(!!R.peer));
+addEventListener('pagehide', () => leave());
+roomUI(false);
+if(hashRoom()) rmsg('You were invited to a room. Enter a nickname, then tap Join room.');
 })();
 </script>
 </body>
