@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'unsafe-inline'; img-src data:; media-src blob: mediastream: https:; connect-src https://0.peerjs.com wss://0.peerjs.com; frame-src https:">
-<title>goon vs</title>
+<title>Gooner Vs</title>>
 <style>
 :root{
   --bg:#121211; --card:#1a1a18; --line:#2e2d29; --text:#e8e6e1; --muted:#8d8a82;
@@ -119,12 +119,17 @@ details summary{cursor:pointer;color:var(--muted);font-size:.9rem}
 .set label{display:grid;gap:6px;font-size:.9rem}
 .set input[type=range]{width:100%;accent-color:var(--accent)}
 .chk{display:flex!important;align-items:center;gap:10px}
+.btn.ghost.on{background:var(--text);color:#151513;border-color:var(--text)}
+body:not(.tab-rec) .rec{display:none}
+body.tab-rec .layout{display:flex;flex-direction:column}
+body.tab-rec .layout .panel:not(.rec){display:none}
+#recCard{order:6}
 </style>
 </head>
 <body>
 <main>
   <section id="gate" class="card">
-    <h1>goon vs</h1>
+   <h1>Gooner Vs</h1>
     <p>This page is for adults only. Please confirm you are 18 or older.</p>
     <button class="btn" id="yes">I am 18 or older</button>
     <button class="btn ghost" id="no">I am under 18</button>
@@ -133,8 +138,8 @@ details summary{cursor:pointer;color:var(--muted);font-size:.9rem}
 
 <div id="app" hidden>
   <header class="top">
-    <h1>goon vs</h1>
-    <p class="muted">Solo test. Keep moving and keep tapping to stay in.</p>
+    <h1>Gooner Vs</h1>
+    <div class="row"><button class="btn ghost on" id="tabPlay">Play</button><button class="btn ghost" id="tabRec">Records</button></div>
   </header>
 
   <div class="layout">
@@ -168,6 +173,8 @@ details summary{cursor:pointer;color:var(--muted);font-size:.9rem}
             <label class="chk"><input type="checkbox" id="usecam" checked> Use camera for movement</label>
             <label>Tap needed every <output id="o_hb">20</output> seconds
               <input type="range" id="hb" min="10" max="60" value="20"></label>
+            <label>Tap time shrinks by <output id="o_shrink">2</output> seconds every minute
+              <input type="range" id="shrink" min="0" max="5" value="2"></label>
             <label>Warn after <output id="o_drop">12</output> seconds without movement
               <input type="range" id="drop" min="5" max="60" value="12"></label>
             <label>Time to recover after a warning <output id="o_grace">5</output> seconds
@@ -176,6 +183,12 @@ details summary{cursor:pointer;color:var(--muted);font-size:.9rem}
               <input type="range" id="thr" min="3" max="40" value="12"></label>
           </div>
         </details>
+      </section>
+
+     <section class="panel rec" id="recCard">
+        <div class="head"><h2>Personal records</h2></div>
+        <div id="recList" class="stack"></div>
+        <button class="btn ghost" id="recClear">Clear records</button>
       </section>
 
       <section class="panel" id="camInfo">
@@ -201,6 +214,7 @@ details summary{cursor:pointer;color:var(--muted);font-size:.9rem}
         </button>
         <button class="btn" id="startBtn">Start session</button>
         <button class="btn ghost" id="outBtn" tabindex="-1" hidden>Tap out</button>
+        <div class="row" id="sabRow" style="width:100%" hidden><select id="sabSel" aria-label="Sabotage target"></select><button class="btn ghost" id="sabBtn">Sabotage</button></div>
       </section>
 
       <section id="result" class="panel" hidden>
@@ -224,6 +238,7 @@ details summary{cursor:pointer;color:var(--muted);font-size:.9rem}
         <p id="readyCount" class="muted" hidden></p>
         <div id="board"></div>
         <p id="winner"></p>
+        <p id="scoreTxt" class="muted" style="white-space:pre-line"></p>
         <div id="kickRow" class="row" hidden>
           <select id="kickSel"></select>
           <button class="btn ghost" id="kickBtn">Remove</button>
@@ -258,8 +273,8 @@ const W = 48, H = 36;
 const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
 const cx = cv.getContext('2d', {willReadFrequently:true});
 
-const cfg = () => ({hb:+$('hb').value, drop:+$('drop').value, grace:+$('grace').value, thr:+$('thr').value});
-['hb','drop','grace','thr'].forEach(k => {
+const cfg = () => ({hb:+$('hb').value, drop:+$('drop').value, grace:+$('grace').value, thr:+$('thr').value, shrink:+$('shrink').value});
+['hb','drop','grace','thr','shrink'].forEach(k => {
   const el = $(k), out = $('o_'+k);
   el.addEventListener('input', () => { out.textContent = el.value; if(k==='thr') $('mark').style.left = el.value+'%'; });
 });
@@ -312,10 +327,10 @@ function finish(why){
   stopCamera(); releaseWake();
   clearInterval(S.timer);
   $('resTime').textContent = fmt(S.endAt - S.startAt);
-  $('resWhy').textContent = why;
+  $('resWhy').textContent = why + (addRecord(S.endAt - S.startAt) ? ' New personal record!' : '');
   $('result').hidden = false;
   syncStart();
-  $('outBtn').hidden = true;
+  $('outBtn').hidden = true; $('sabRow').hidden = true;
   $('beatText').textContent = 'Session over';
   $('arc').style.strokeDashoffset = CIRC;
   setSettingsDisabled(false);
@@ -333,11 +348,11 @@ function tick(){
   } else $('lvlTxt').textContent = 'camera off';
   S.hist.push(S.cam ? S.level : 0); if(S.hist.length > 150) S.hist.shift();
 
-  let frac;
+ let frac; const hbMs = hbNow(c, now)*1000;
   if(S.state === 'IN'){
-    if(now - S.lastBeat > c.hb*1000) warn('Tap missed.');
+    if(now - S.lastBeat > hbMs) warn('Tap missed.');
     else if(S.cam && now - S.lastActive > c.drop*1000) warn('No movement.');
-    frac = Math.max(0, 1 - (now - S.lastBeat)/(c.hb*1000));
+    frac = Math.max(0, 1 - (now - S.lastBeat)/hbMs);
   } else {
     const left = 1 - (now - S.warnAt)/(c.grace*1000);
     if(left <= 0) return finish('You stopped responding.');
@@ -345,6 +360,7 @@ function tick(){
   }
   $('arc').style.strokeDashoffset = String(CIRC*(1-frac));
   $('clock').textContent = fmt(now - S.startAt);
+  if(S.state === 'IN') $('beatText').textContent = 'Tap (' + Math.ceil(hbMs/1000) + 's)';
   $('fill').style.width = S.level + '%';
   draw();
 }
@@ -426,7 +442,7 @@ function begin(){
   const camNote = (S.cam || !$('usecam').checked) ? '' : ' Camera unavailable, using taps only.';
   S.hist = []; S.level = 0; S.prev = null;
   const now = performance.now();
-  S.startAt = now; S.lastBeat = now; S.lastActive = now; S.phase = 'running';
+  S.startAt = now; S.lastBeat = now; S.lastActive = now; S.phase = 'running'; S.sabUntil = 0; S.sabReady = now + 30000;
   setState('IN', 'Keep moving and keep tapping.' + camNote);
   $('beatText').textContent = 'Tap or press any key';
   $('outBtn').hidden = false;
@@ -492,6 +508,8 @@ function renderBoard(list){
   });
   const started = list.filter(p => p.s!=='IDLE'), active = list.filter(p => p.s==='IN' || p.s==='WARN');
   R.live = active.length > 0; syncChat();
+  if(R.wasLive && !R.live && started.length >= 2) scoreRound(started);
+  R.wasLive = R.live; R.last = list; updSab(list);
   const pl = list.filter(p => !p.gone), nr = pl.filter(p => p.rd && (p.s==='IDLE' || p.s==='OUT')).length, rc = $('readyCount');
   rc.hidden = false;
   rc.textContent = R.live ? 'Round in progress' : nr + ' of ' + pl.length + ' players have clicked start' + (pl.length < 2 ? ' (need at least 2)' : '');
@@ -508,7 +526,7 @@ function leave(keep){
   if(S.ready){ S.ready = false; if(S.phase !== 'running'){ stopCamera(); S.cam = false; } }
   hideCount();
   R.goneT.forEach(t => clearTimeout(t)); R.goneT.clear(); R.live = false; syncChat(); $('readyCount').hidden = true;
-  roomUI(false); $('board').textContent = ''; $('winner').textContent = '';
+  roomUI(false); $('board').textContent = ''; $('winner').textContent = ''; R.score = {}; R.wasLive = false; $('scoreTxt').textContent = '';
   if(!keep) rmsg('');
 }
 function hostRoom(){
@@ -538,6 +556,7 @@ function hostRoom(){
       else if(d.t==='vid' && vok(d)){ vapply(d); relay(vclean(d), conn.peer); }
       else if(d.t==='chat'){ const q = R.roster.get(conn.peer); const m = {t:'chat', name:(q && q.name) || 'player', text:String(d.text || '').slice(0, 200)}; addChat(m); relay(m, conn.peer); }
     });
+    conn.on('data', d => { if(d && d.t === 'sab') sabRoute(d, conn.peer); });
     const drop = () => {
       if(R.conns.get(conn.peer) !== conn) return;
       R.conns.delete(conn.peer);
@@ -552,8 +571,8 @@ function hostRoom(){
   peer.on('error', e => { rmsg('Room error: ' + (e.type || 'unknown')); });
   peer.on('disconnected', () => { rmsg('Reconnecting the room...'); try{ peer.reconnect(); }catch(e){} });
 }
-const LIM = {hb:[10,60], drop:[5,60], grace:[3,15]};
-function roomCfg(){ const c = cfg(); return {hb:c.hb, drop:c.drop, grace:c.grace}; }
+const LIM = {hb:[10,60], drop:[5,60], grace:[3,15], shrink:[0,5]};
+function roomCfg(){ const c = cfg(); return {hb:c.hb, drop:c.drop, grace:c.grace, shrink:c.shrink}; }
 function applyCfg(c){
   if(!c || typeof c !== 'object') return;
   for(const k in LIM){
@@ -577,7 +596,8 @@ function joinRoom(hostId){
     }, 2000);
   };
   const attach = conn => {
-    R.hostConn = conn;
+   R.hostConn = conn;
+    conn.on('data', d => { if(d && d.t === 'sab') sabHit(d); });
     conn.on('open', () => {
       opened = true; tries = 0; roomUI(true); rmsg('Connected.');
       clearInterval(R.timer);
@@ -766,6 +786,118 @@ vidEl.addEventListener('play', () => { if(!vlock) net({t:'vid', a:'play', time:v
 vidEl.addEventListener('pause', () => { if(!vlock) net({t:'vid', a:'pause', time:vidEl.currentTime}); });
 vidEl.addEventListener('seeked', () => { if(!vlock) net({t:'vid', a:'seek', time:vidEl.currentTime}); });
 vidEl.addEventListener('error', () => { $('vidMsg').textContent = 'This link could not be played. Use a direct video file link that allows playback.'; });
+/* ===== EXTRAS ===== */
+function hbNow(c, now){
+  let v = Math.max(5, c.hb - Math.floor((now - S.startAt)/60000)*c.shrink);
+  if(now < (S.sabUntil || 0)) v = Math.max(3, v/2);
+  return v;
+}
+
+const sabAt = {};
+function sabHit(m){
+  if(S.phase !== 'running' || S.state === 'OUT') return;
+  S.sabUntil = performance.now() + 10000;
+  $('why').textContent = clean(m.from) + ' sabotaged you! Tap faster!';
+  try{ if(navigator.vibrate) navigator.vibrate(200); }catch(e){}
+}
+function sabRoute(d, from){
+  const to = String(d.to || ''), q = R.roster.get(from);
+  if(!q || (q.s !== 'IN' && q.s !== 'WARN')) return;
+  const t = Date.now();
+  if(sabAt[from] && t - sabAt[from] < 40000) return;
+  sabAt[from] = t;
+  const msg = {t:'sab', to:to, from:q.name};
+  if(to === R.myId) sabHit(msg);
+  else { const c = R.conns.get(to); if(c && c.open) c.send(msg); }
+}
+function updSab(list){
+  const row = $('sabRow'), sel = $('sabSel');
+  const show = S.phase === 'running' && S.state !== 'OUT' && R.in;
+  row.hidden = !show; if(!show) return;
+  const others = list.filter(p => p.id !== R.myId && (p.s === 'IN' || p.s === 'WARN') && !p.gone);
+  const sig = others.map(p => p.id).join('|');
+  if(sel.dataset.sig !== sig){
+    const cur = sel.value; sel.textContent = '';
+    others.forEach(p => { const o = document.createElement('option'); o.value = p.id; o.textContent = p.name; sel.appendChild(o); });
+    if(Array.from(sel.options).some(o => o.value === cur)) sel.value = cur;
+    sel.dataset.sig = sig;
+  }
+  const left = Math.ceil((S.sabReady - performance.now())/1000);
+  $('sabBtn').disabled = others.length === 0 || left > 0;
+  $('sabBtn').textContent = left > 0 ? 'Sabotage (' + left + 's)' : 'Sabotage';
+}
+$('sabBtn').onclick = () => {
+  const to = $('sabSel').value, now = performance.now();
+  if(!to || S.phase !== 'running' || now < S.sabReady) return;
+  S.sabReady = now + 45000;
+  if(R.host){ const c = R.conns.get(to); if(c && c.open) c.send({t:'sab', to:to, from:clean($('myName').value) || 'player'}); }
+  else net({t:'sab', to:to});
+  updSab(R.last || []);
+};
+
+function scoreRound(list){
+  R.score = R.score || {};
+  const top = list.slice().sort((a,b) => b.ms - a.ms);
+  list.forEach(p => {
+    const e = R.score[p.id] || (R.score[p.id] = {name:p.name, wins:0, best:0});
+    e.name = p.name; if(p.ms > e.best) e.best = p.ms;
+  });
+  R.score[top[0].id].wins++;
+  if(top[0].id === R.myId) addWin();
+  const rows = Object.values(R.score).sort((a,b) => b.wins - a.wins || b.best - a.best);
+  $('scoreTxt').textContent = 'Scoreboard\n' + rows.map(e => e.name + ': ' + e.wins + (e.wins === 1 ? ' win' : ' wins') + ', best ' + fmt(e.best)).join('\n');
+}
+
+const REC_KEY = 'goonervs_records';
+const emptyRec = () => ({best:0, count:0, total:0, wins:0, last:[]});
+function loadRec(){
+  try{
+    const r = JSON.parse(localStorage.getItem(REC_KEY));
+    if(r && typeof r === 'object') return {best:+r.best || 0, count:+r.count || 0, total:+r.total || 0, wins:+r.wins || 0,
+      last:Array.isArray(r.last) ? r.last.slice(0,10).map(x => ({ms:+x.ms || 0, t:+x.t || 0, room:!!x.room})) : []};
+  }catch(e){}
+  return emptyRec();
+}
+function saveRec(r){ try{ localStorage.setItem(REC_KEY, JSON.stringify(r)); }catch(e){} }
+function addRecord(ms){
+  const r = loadRec(), nb = ms > r.best;
+  if(nb) r.best = ms;
+  r.count++; r.total += ms;
+  r.last.unshift({ms:Math.round(ms), t:Date.now(), room:R.in}); r.last = r.last.slice(0,10);
+  saveRec(r); renderRec();
+  return nb;
+}
+function addWin(){ const r = loadRec(); r.wins++; saveRec(r); renderRec(); }
+function renderRec(){
+  const r = loadRec(), box = $('recList'); box.textContent = '';
+  const add = (a, b) => {
+    const d = document.createElement('div'); d.className = 'row'; d.style.justifyContent = 'space-between';
+    const x = document.createElement('span'); x.className = 'muted'; x.textContent = a;
+    const y = document.createElement('b'); y.textContent = b;
+    d.append(x, y); box.appendChild(d);
+  };
+  add('Best time', r.best ? fmt(r.best) : '--:--');
+  add('Sessions', String(r.count));
+  add('Average', r.count ? fmt(r.total / r.count) : '--:--');
+  add('Room wins', String(r.wins));
+  if(r.last.length) add('Recent sessions', '');
+  r.last.forEach(x => add(new Date(x.t).toLocaleDateString() + (x.room ? ' (room)' : ''), fmt(x.ms)));
+}
+let clearArm = 0;
+$('recClear').onclick = () => {
+  const b = $('recClear');
+  if(!clearArm){ clearArm = 1; b.textContent = 'Tap again to clear'; setTimeout(() => { clearArm = 0; b.textContent = 'Clear records'; }, 3000); return; }
+  clearArm = 0; b.textContent = 'Clear records'; saveRec(emptyRec()); renderRec();
+};
+
+function showTab(rec){
+  document.body.classList.toggle('tab-rec', rec);
+  $('tabPlay').classList.toggle('on', !rec);
+  $('tabRec').classList.toggle('on', rec);
+}
+$('tabPlay').onclick = () => showTab(false);
+$('tabRec').onclick = () => showTab(true);
+showTab(false); renderRec();
 roomUI(false); syncChat();
 if(hashRoom()) rmsg('You were invited to a room. Enter a nickname, then tap Join room.');
 })();
