@@ -7,65 +7,118 @@
 <title>goon vs</title>
 <style>
 :root{
-  --bg:#14101f; --card:#1d1830; --line:#2e2748; --text:#ece8f5; --muted:#9a93b5;
-  --in:#5be0c0; --warn:#ffb347; --out:#ff5d73; --accent:#5be0c0;
-  font-family: ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --bg:#121211; --card:#1a1a18; --line:#2e2d29; --text:#e8e6e1; --muted:#8d8a82;
+  --in:#8fbf9f; --warn:#e0a93b; --out:#d4574e; --accent:#c9b98f;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
 }
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--text)}
-body{min-height:100vh;padding:max(16px,env(safe-area-inset-top)) 16px max(24px,env(safe-area-inset-bottom));display:flex;justify-content:center}
-main{width:100%;max-width:460px;display:flex;flex-direction:column;gap:16px}
-h1{font-size:1.6rem;margin:4px 0 0;letter-spacing:.01em}
+body{min-height:100vh;padding:max(20px,env(safe-area-inset-top)) 20px max(28px,env(safe-area-inset-bottom));display:flex;justify-content:center;transition:background .3s}
+main{width:100%;max-width:1200px;display:flex;flex-direction:column;gap:16px}
+h1{font-size:1.35rem;font-weight:700;letter-spacing:-.01em;margin:0}
 p{margin:0;line-height:1.5}
-.muted{color:var(--muted);font-size:.92rem}
-.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px}
+.muted{color:var(--muted);font-size:.9rem}
 button{font:inherit;color:inherit;border:0;cursor:pointer}
-.btn{background:var(--accent);color:#0c2a24;font-weight:700;padding:14px 18px;border-radius:14px;width:100%;font-size:1.05rem}
-.btn.ghost{background:transparent;color:var(--muted);border:1px solid var(--line);font-weight:500;padding:10px 14px;font-size:.95rem}
-:focus-visible{outline:3px solid #fff;outline-offset:3px}
 [hidden]{display:none!important}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+.card,.panel{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:16px}
+.panel{display:flex;flex-direction:column;gap:12px}
+.panel h2{margin:0;font-size:.72rem;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.head{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.row{display:flex;align-items:center;gap:8px}
+.stack{display:grid;gap:8px}
+
+.btn{background:var(--text);color:#151513;font-weight:600;padding:11px 16px;border-radius:4px;width:100%;font-size:.95rem;transition:background .15s}
+.btn:hover{background:#fff}
+.btn.ghost{background:transparent;color:var(--text);border:1px solid var(--line);font-weight:500}
+.btn.ghost:hover{border-color:var(--muted);background:transparent}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.row > .btn{width:auto;flex:none}
+
+input:not([type=range]):not([type=checkbox]),select{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:9px 10px;width:100%;min-width:0}
+.row > input,.row > select{flex:1}
+input::placeholder{color:#5e5c56}
+input:focus,select:focus{outline:2px solid var(--accent);outline-offset:0;border-color:var(--accent)}
+input:disabled{opacity:.45}
+.field{display:grid;gap:6px;color:var(--muted);font-size:.85rem}
 
 /* gate */
-#gate{margin-top:20vh;display:flex;flex-direction:column;gap:14px}
+#gate{display:flex;flex-direction:column;gap:12px;max-width:420px;width:100%;margin:20vh auto 0}
 
-/* status + ring */
-#stage{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center}
-#stateLabel{font-size:1.1rem;font-weight:700;color:var(--in);min-height:1.5em}
-#clock{font-size:2.6rem;font-variant-numeric:tabular-nums;font-weight:700;line-height:1.1}
-#why{min-height:1.4em;color:var(--muted);font-size:.92rem}
-#beat{position:relative;width:236px;height:236px;border-radius:50%;background:var(--card);margin:10px 0;padding:0;display:grid;place-items:center;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
-#beat svg{position:absolute;inset:0;transform:rotate(-90deg)}
-#beat circle{fill:none;stroke-width:10;stroke-linecap:round}
-#track{stroke:var(--line)}
-#arc{stroke:var(--in);transition:stroke .2s}
-#beatText{font-size:1.15rem;font-weight:700;max-width:130px;line-height:1.25}
-#beat:active{transform:scale(.97)}
-body.warn{background:#2a1d12}
-body.out{background:#2a1017}
-body.warn #stateLabel,body.warn #arc{color:var(--warn);stroke:var(--warn)}
-body.out #stateLabel{color:var(--out)}
-body.out #arc{stroke:var(--out)}
-body.warn #stateLabel{color:var(--warn)}
-@media (prefers-reduced-motion:no-preference){
-  body.warn #beat{animation:pulse .8s ease-in-out infinite}
-  @keyframes pulse{50%{transform:scale(1.03)}}
+/* layout */
+#app{display:flex;flex-direction:column;gap:16px}
+.top{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+.layout{display:flex;flex-direction:column;gap:16px}
+.col{display:contents}
+#stage{order:1}
+#result{order:2}
+#vidCard{order:3}
+#roomCard{order:4}
+#chatCard{order:5}
+#meterCard{order:6}
+#setCard{order:7}
+#camInfo{order:8}
+@media (min-width:960px){
+  .layout{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:20px;align-items:start}
+  .col{display:flex;flex-direction:column;gap:16px;min-width:0}
+  #vid{max-height:68vh}
+  #chatLog{height:240px}
 }
 
-/* motion meter */
-#bar{position:relative;height:14px;border-radius:8px;background:var(--line);overflow:hidden;margin:10px 0 8px}
-#fill{position:absolute;inset:0 auto 0 0;width:0;background:var(--in);border-radius:8px;transition:width .1s linear}
-#mark{position:absolute;top:0;bottom:0;width:3px;background:#fff;opacity:.85}
+/* timer */
+#stage{align-items:center;text-align:center;gap:6px}
+#stage .btn{width:100%}
+#stateLabel{font-size:.78rem;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--in);min-height:1.5em}
+#clock{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-size:3rem;font-weight:500;line-height:1.1;font-variant-numeric:tabular-nums}
+#why{min-height:1.4em;color:var(--muted);font-size:.9rem}
+#beat{position:relative;width:236px;height:236px;border-radius:50%;background:transparent;margin:10px 0;padding:0;display:grid;place-items:center;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+#beat svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
+#beat circle{fill:none;stroke-width:6}
+#track{stroke:var(--line)}
+#arc{stroke:var(--in);transition:stroke .2s}
+#beatText{font-size:.95rem;font-weight:600;max-width:130px;line-height:1.3}
+#beat:active{transform:scale(.98)}
+body.warn{background:#1d1910}
+body.out{background:#1d1211}
+body.warn #stateLabel{color:var(--warn)}
+body.warn #arc{stroke:var(--warn)}
+body.out #stateLabel{color:var(--out)}
+body.out #arc{stroke:var(--out)}
+@media (prefers-reduced-motion:no-preference){
+  body.warn #beat{animation:pulse .8s ease-in-out infinite}
+  @keyframes pulse{50%{transform:scale(1.025)}}
+}
+
+/* result */
+#result{text-align:center;gap:6px}
+#result b{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-size:1.8rem;font-weight:500}
+
+/* room */
+#roomMsg{min-height:1.2em}
+#board{display:grid;gap:8px}
+#board > div{border-radius:4px!important;border:1px solid var(--line)}
+#winner{white-space:pre-line;font-weight:600}
+
+/* chat */
+#chatLog{height:180px;overflow:auto;display:grid;gap:4px;align-content:start;font-size:.95rem;border:1px solid var(--line);border-radius:4px;padding:10px;background:var(--bg)}
+
+/* video */
+#vid{width:100%;background:#000;border-radius:4px;max-height:60vh}
+#vidFrame{width:100%;aspect-ratio:16/9;border:0;background:#000;border-radius:4px}
+
+/* movement */
+#bar{position:relative;height:8px;border-radius:2px;background:var(--line);overflow:hidden}
+#fill{position:absolute;inset:0 auto 0 0;width:0;background:var(--in);transition:width .1s linear}
+#mark{position:absolute;top:0;bottom:0;width:2px;background:var(--text);opacity:.8}
 #spark{width:100%;height:56px;display:block}
-.row{display:flex;justify-content:space-between;align-items:center;gap:10px}
 
 /* settings */
-details summary{cursor:pointer;color:var(--muted)}
-.set{display:grid;gap:12px;margin-top:12px}
-.set label{display:grid;gap:4px;font-size:.92rem}
+details summary{cursor:pointer;color:var(--muted);font-size:.9rem}
+.set{display:grid;gap:14px;margin-top:12px}
+.set label{display:grid;gap:6px;font-size:.9rem}
 .set input[type=range]{width:100%;accent-color:var(--accent)}
-.chk{display:flex!important;grid-template-columns:none;align-items:center;gap:10px}
-#result{text-align:center;display:grid;gap:10px}
-#result b{font-size:1.4rem}
+.chk{display:flex!important;align-items:center;gap:10px}
 </style>
 </head>
 <body>
@@ -78,107 +131,118 @@ details summary{cursor:pointer;color:var(--muted)}
     <p class="muted" id="sorry" hidden>Sorry, this page is for adults only.</p>
   </section>
 
-  <div id="app" hidden>
+<div id="app" hidden>
+  <header class="top">
     <h1>goon vs</h1>
     <p class="muted">Solo test. Keep moving and keep tapping to stay in.</p>
+  </header>
 
-    <section id="stage" class="card" style="margin-top:12px">
-      <div id="stateLabel">Ready</div>
-      <div id="clock">00:00</div>
-      <div id="why">Press start when you are ready.</div>
-      <button id="beat" aria-label="Heartbeat. Tap, or press any key, to stay in.">
-        <svg viewBox="0 0 236 236" aria-hidden="true">
-          <circle id="track" cx="118" cy="118" r="108"/>
-          <circle id="arc" cx="118" cy="118" r="108" stroke-dasharray="678.6" stroke-dashoffset="0"/>
-        </svg>
-        <span id="beatText">Tap or press any key</span>
-      </button>
-      <button class="btn" id="startBtn">Start session</button>
-      <button class="btn ghost" id="outBtn" tabindex="-1" hidden>Tap out</button>
-    </section>
+  <div class="layout">
+    <div class="col">
 
-    <section class="card" id="roomCard">
-      <div class="row"><b>Room</b><span class="muted" id="roomInfo">Not in a room</span></div>
-      <label class="muted" style="display:grid;gap:4px;margin-top:10px">Nickname (not your real name)
-        <input id="myName" maxlength="16" placeholder="nickname" style="font:inherit;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--text)"></label>
-      <div style="display:grid;gap:8px;margin-top:10px">
-        <button class="btn" id="makeRoom">Create room</button>
-        <button class="btn" id="joinRoom" hidden>Join room</button>
-        <input id="roomLink" readonly hidden style="font:inherit;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--text)">
-        <button class="btn ghost" id="copyLink" hidden>Copy invite link</button>
-        <button class="btn ghost" id="leaveRoom" hidden>Leave room</button>
-      </div>
-      <p class="muted" id="roomMsg" style="margin-top:8px"></p>
-      <p id="readyCount" class="muted" style="margin-top:10px" hidden></p>
-      <div id="board" style="display:grid;gap:8px;margin-top:10px"></div>
-      <p id="winner" style="margin-top:10px;font-weight:700;white-space:pre-line"></p>
-      <div id="kickRow" class="row" style="margin-top:10px;gap:8px" hidden>
-        <select id="kickSel" style="flex:1;min-width:0;font:inherit;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--text)"></select>
-        <button class="btn ghost" id="kickBtn" style="width:auto">Remove</button>
-      </div>
-    </section>
-
-    <section class="card" id="vidCard">
-      <b>Watch together</b>
-      <p class="muted" style="margin:6px 0 10px">Paste a link: a video file (.mp4 or .webm), YouTube, Vimeo, or another page that allows embedding. Video files stay in sync for everyone. Embedded players start for everyone when the session starts.</p>
-      <div class="row" style="gap:8px">
-        <input id="vidUrl" placeholder="https://..." style="flex:1;min-width:0;font:inherit;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--text)">
-        <button class="btn ghost" id="vidLoad" style="width:auto">Load</button>
-      </div>
-      <p class="muted" id="vidMsg" style="margin-top:6px"></p>
-      <video id="vid" controls playsinline hidden style="width:100%;max-height:50vh;margin-top:8px;border-radius:12px;background:#000"></video>
-      <iframe id="vidFrame" hidden title="Shared video" sandbox="allow-scripts allow-same-origin allow-presentation" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" style="width:100%;aspect-ratio:16/9;border:0;margin-top:8px;border-radius:12px;background:#000"></iframe>
-    </section>
-
-    <section class="card" id="chatCard">
-      <b>Chat</b>
-      <div id="chatLog" style="height:150px;overflow:auto;margin:10px 0;display:grid;gap:4px;align-content:start;font-size:.95rem"></div>
-      <p class="muted" id="chatNote" hidden>Chat is locked while a round is running. It opens again when the round is over.</p>
-      <form id="chatForm" class="row" style="gap:8px">
-        <input id="chatIn" maxlength="200" placeholder="Message" autocomplete="off" style="flex:1;min-width:0;font:inherit;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--text)">
-        <button class="btn ghost" id="chatSend" style="width:auto">Send</button>
-      </form>
-    </section>
-
-    <section id="result" class="card" hidden>
-      <div>You lasted</div>
-      <b id="resTime">00:00</b>
-      <div class="muted" id="resWhy"></div>
-    </section>
-
-    <section class="card" style="margin-top:0">
-      <div class="row"><span>Movement</span><span class="muted" id="lvlTxt">camera off</span></div>
-      <div id="bar"><div id="fill"></div><div id="mark"></div></div>
-      <canvas id="spark" width="600" height="112"></canvas>
-      <button class="btn ghost" id="testBtn" style="margin-top:12px">Test camera</button>
-      <p class="muted" id="camMsg" style="margin-top:8px"></p>
-    </section>
-
-    <section class="card">
-      <details id="settings">
-        <summary>Settings</summary>
-        <div class="set">
-          <p class="muted">In a room, the host's timing settings apply to everyone. Movement threshold stays per device.</p>
-          <label class="chk"><input type="checkbox" id="usecam" checked> Use camera for movement</label>
-          <label>Tap needed every <output id="o_hb">20</output> seconds
-            <input type="range" id="hb" min="10" max="60" value="20"></label>
-          <label>Warn after <output id="o_drop">12</output> seconds without movement
-            <input type="range" id="drop" min="5" max="60" value="12"></label>
-          <label>Time to recover after a warning <output id="o_grace">5</output> seconds
-            <input type="range" id="grace" min="3" max="15" value="5"></label>
-          <label>Movement threshold <output id="o_thr">12</output>%
-            <input type="range" id="thr" min="3" max="40" value="12"></label>
+      <section class="panel" id="vidCard">
+        <div class="head"><h2>Watch together</h2></div>
+        <p class="muted">Paste a link: a video file (.mp4 or .webm), YouTube, Vimeo, or another page that allows embedding. Video files stay in sync for everyone. Embedded players start for everyone when the session starts.</p>
+        <div class="row">
+          <input id="vidUrl" placeholder="https://...">
+          <button class="btn ghost" id="vidLoad">Load</button>
         </div>
-      </details>
-    </section>
+        <p class="muted" id="vidMsg"></p>
+        <video id="vid" controls playsinline hidden></video>
+        <iframe id="vidFrame" hidden title="Shared video" sandbox="allow-scripts allow-same-origin allow-presentation" allow="autoplay; fullscreen; picture-in-picture; encrypted-media"></iframe>
+      </section>
 
-    <section class="card">
-      <details>
-        <summary>How the camera is used</summary>
-        <p class="muted" style="margin-top:10px">The camera only measures how much the picture changes between frames. Each frame is shrunk to a tiny grayscale image, compared with the last one, then thrown away. Nothing is recorded, saved, or sent anywhere. In a room, only your nickname, status, movement number, timer, chat messages, and video links you post are shared with the other players. Video and embed links load directly in each player's browser, so the site hosting them can see that player's connection. The page's Content-Security-Policy, visible in the page source, limits the page's own data connections to the room service. Embedded players run in a sandboxed frame and never receive camera data.</p>
-      </details>
-    </section>
+      <section class="panel" id="meterCard">
+        <div class="head"><h2>Movement</h2><span class="muted" id="lvlTxt">camera off</span></div>
+        <div id="bar"><div id="fill"></div><div id="mark"></div></div>
+        <canvas id="spark" width="600" height="112"></canvas>
+        <button class="btn ghost" id="testBtn">Test camera</button>
+        <p class="muted" id="camMsg"></p>
+      </section>
+
+      <section class="panel" id="setCard">
+        <details id="settings">
+          <summary>Settings</summary>
+          <div class="set">
+            <p class="muted">In a room, the host's timing settings apply to everyone. Movement threshold stays per device.</p>
+            <label class="chk"><input type="checkbox" id="usecam" checked> Use camera for movement</label>
+            <label>Tap needed every <output id="o_hb">20</output> seconds
+              <input type="range" id="hb" min="10" max="60" value="20"></label>
+            <label>Warn after <output id="o_drop">12</output> seconds without movement
+              <input type="range" id="drop" min="5" max="60" value="12"></label>
+            <label>Time to recover after a warning <output id="o_grace">5</output> seconds
+              <input type="range" id="grace" min="3" max="15" value="5"></label>
+            <label>Movement threshold <output id="o_thr">12</output>%
+              <input type="range" id="thr" min="3" max="40" value="12"></label>
+          </div>
+        </details>
+      </section>
+
+      <section class="panel" id="camInfo">
+        <details>
+          <summary>How the camera is used</summary>
+          <p class="muted" style="margin-top:10px">The camera only measures how much the picture changes between frames. Each frame is shrunk to a tiny grayscale image, compared with the last one, then thrown away. Nothing is recorded, saved, or sent anywhere. In a room, only your nickname, status, movement number, timer, chat messages, and video links you post are shared with the other players. Video and embed links load directly in each player's browser, so the site hosting them can see that player's connection. The page's Content-Security-Policy, visible in the page source, limits the page's own data connections to the room service. Embedded players run in a sandboxed frame and never receive camera data.</p>
+        </details>
+      </section>
+
+    </div>
+    <div class="col">
+
+      <section id="stage" class="panel">
+        <div id="stateLabel">Ready</div>
+        <div id="clock">00:00</div>
+        <div id="why">Press start when you are ready.</div>
+        <button id="beat" aria-label="Heartbeat. Tap, or press any key, to stay in.">
+          <svg viewBox="0 0 236 236" aria-hidden="true">
+            <circle id="track" cx="118" cy="118" r="108"/>
+            <circle id="arc" cx="118" cy="118" r="108" stroke-dasharray="678.6" stroke-dashoffset="0"/>
+          </svg>
+          <span id="beatText">Tap or press any key</span>
+        </button>
+        <button class="btn" id="startBtn">Start session</button>
+        <button class="btn ghost" id="outBtn" tabindex="-1" hidden>Tap out</button>
+      </section>
+
+      <section id="result" class="panel" hidden>
+        <div class="muted">You lasted</div>
+        <b id="resTime">00:00</b>
+        <div class="muted" id="resWhy"></div>
+      </section>
+
+      <section class="panel" id="roomCard">
+        <div class="head"><h2>Room</h2><span class="muted" id="roomInfo">Not in a room</span></div>
+        <label class="field">Nickname (not your real name)
+          <input id="myName" maxlength="16" placeholder="nickname"></label>
+        <div class="stack">
+          <button class="btn" id="makeRoom">Create room</button>
+          <button class="btn" id="joinRoom" hidden>Join room</button>
+          <input id="roomLink" readonly hidden>
+          <button class="btn ghost" id="copyLink" hidden>Copy invite link</button>
+          <button class="btn ghost" id="leaveRoom" hidden>Leave room</button>
+        </div>
+        <p class="muted" id="roomMsg"></p>
+        <p id="readyCount" class="muted" hidden></p>
+        <div id="board"></div>
+        <p id="winner"></p>
+        <div id="kickRow" class="row" hidden>
+          <select id="kickSel"></select>
+          <button class="btn ghost" id="kickBtn">Remove</button>
+        </div>
+      </section>
+
+      <section class="panel" id="chatCard">
+        <div class="head"><h2>Chat</h2></div>
+        <div id="chatLog"></div>
+        <p class="muted" id="chatNote" hidden>Chat is locked while a round is running. It opens again when the round is over.</p>
+        <form id="chatForm" class="row">
+          <input id="chatIn" maxlength="200" placeholder="Message" autocomplete="off">
+          <button class="btn ghost" id="chatSend">Send</button>
+        </form>
+      </section>
+
+    </div>
   </div>
+</div>
 
   <video id="cam" playsinline muted style="position:fixed;width:1px;height:1px;opacity:0;pointer-events:none" aria-hidden="true"></video>
 </main>
