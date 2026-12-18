@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; media-src blob: mediastream:">
+<title>goon vs</title>
+<style>
+:root{
+  --bg:#14101f; --card:#1d1830; --line:#2e2748; --text:#ece8f5; --muted:#9a93b5;
+  --in:#5be0c0; --warn:#ffb347; --out:#ff5d73; --accent:#5be0c0;
+  font-family: ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text)}
+body{min-height:100vh;padding:max(16px,env(safe-area-inset-top)) 16px max(24px,env(safe-area-inset-bottom));display:flex;justify-content:center}
+main{width:100%;max-width:460px;display:flex;flex-direction:column;gap:16px}
+h1{font-size:1.6rem;margin:4px 0 0;letter-spacing:.01em}
+p{margin:0;line-height:1.5}
+.muted{color:var(--muted);font-size:.92rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px}
+button{font:inherit;color:inherit;border:0;cursor:pointer}
+.btn{background:var(--accent);color:#0c2a24;font-weight:700;padding:14px 18px;border-radius:14px;width:100%;font-size:1.05rem}
+.btn.ghost{background:transparent;color:var(--muted);border:1px solid var(--line);font-weight:500;padding:10px 14px;font-size:.95rem}
+:focus-visible{outline:3px solid #fff;outline-offset:3px}
+[hidden]{display:none!important}
+
+/* gate */
+#gate{margin-top:20vh;display:flex;flex-direction:column;gap:14px}
+
+/* status + ring */
+#stage{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center}
+#stateLabel{font-size:1.1rem;font-weight:700;color:var(--in);min-height:1.5em}
+#clock{font-size:2.6rem;font-variant-numeric:tabular-nums;font-weight:700;line-height:1.1}
+#why{min-height:1.4em;color:var(--muted);font-size:.92rem}
+#beat{position:relative;width:236px;height:236px;border-radius:50%;background:var(--card);margin:10px 0;padding:0;display:grid;place-items:center;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+#beat svg{position:absolute;inset:0;transform:rotate(-90deg)}
+#beat circle{fill:none;stroke-width:10;stroke-linecap:round}
+#track{stroke:var(--line)}
+#arc{stroke:var(--in);transition:stroke .2s}
+#beatText{font-size:1.15rem;font-weight:700;max-width:130px;line-height:1.25}
+#beat:active{transform:scale(.97)}
+body.warn{background:#2a1d12}
+body.out{background:#2a1017}
+body.warn #stateLabel,body.warn #arc{color:var(--warn);stroke:var(--warn)}
+body.out #stateLabel{color:var(--out)}
+body.out #arc{stroke:var(--out)}
+body.warn #stateLabel{color:var(--warn)}
+@media (prefers-reduced-motion:no-preference){
+  body.warn #beat{animation:pulse .8s ease-in-out infinite}
+  @keyframes pulse{50%{transform:scale(1.03)}}
+}
+
+/* motion meter */
+#bar{position:relative;height:14px;border-radius:8px;background:var(--line);overflow:hidden;margin:10px 0 8px}
+#fill{position:absolute;inset:0 auto 0 0;width:0;background:var(--in);border-radius:8px;transition:width .1s linear}
+#mark{position:absolute;top:0;bottom:0;width:3px;background:#fff;opacity:.85}
+#spark{width:100%;height:56px;display:block}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+
+/* settings */
+details summary{cursor:pointer;color:var(--muted)}
+.set{display:grid;gap:12px;margin-top:12px}
+.set label{display:grid;gap:4px;font-size:.92rem}
+.set input[type=range]{width:100%;accent-color:var(--accent)}
+.chk{display:flex!important;grid-template-columns:none;align-items:center;gap:10px}
+#result{text-align:center;display:grid;gap:10px}
+#result b{font-size:1.4rem}
+</style>
+</head>
+<body>
+<main>
+  <section id="gate" class="card">
+    <h1>goon vs</h1>
+    <p>This page is for adults only. Please confirm you are 18 or older.</p>
+    <button class="btn" id="yes">I am 18 or older</button>
+    <button class="btn ghost" id="no">I am under 18</button>
+    <p class="muted" id="sorry" hidden>Sorry, this page is for adults only.</p>
+  </section>
+
+  <div id="app" hidden>
+    <h1>goon vs</h1>
+    <p class="muted">Solo test. Keep moving and keep tapping to stay in.</p>
+
+    <section id="stage" class="card" style="margin-top:12px">
+      <div id="stateLabel">Ready</div>
+      <div id="clock">00:00</div>
+      <div id="why">Press start when you are ready.</div>
+      <button id="beat" aria-label="Heartbeat. Tap, or press any key, to stay in.">
+        <svg viewBox="0 0 236 236" aria-hidden="true">
+          <circle id="track" cx="118" cy="118" r="108"/>
+          <circle id="arc" cx="118" cy="118" r="108" stroke-dasharray="678.6" stroke-dashoffset="0"/>
+        </svg>
+        <span id="beatText">Tap or press any key</span>
+      </button>
+      <button class="btn" id="startBtn">Start session</button>
+      <button class="btn ghost" id="outBtn" tabindex="-1" hidden>Tap out</button>
+    </section>
+
+    <section id="result" class="card" hidden>
+      <div>You lasted</div>
+      <b id="resTime">00:00</b>
+      <div class="muted" id="resWhy"></div>
+    </section>
+
+    <section class="card" style="margin-top:0">
+      <div class="row"><span>Movement</span><span class="muted" id="lvlTxt">camera off</span></div>
+      <div id="bar"><div id="fill"></div><div id="mark"></div></div>
+      <canvas id="spark" width="600" height="112"></canvas>
+    </section>
+
+    <section class="card">
+      <details id="settings">
+        <summary>Settings</summary>
+        <div class="set">
+          <label class="chk"><input type="checkbox" id="usecam" checked> Use camera for movement</label>
+          <label>Tap needed every <output id="o_hb">20</output> seconds
+            <input type="range" id="hb" min="10" max="60" value="20"></label>
+          <label>Warn after <output id="o_drop">12</output> seconds without movement
+            <input type="range" id="drop" min="5" max="60" value="12"></label>
+          <label>Time to recover after a warning <output id="o_grace">5</output> seconds
+            <input type="range" id="grace" min="3" max="15" value="5"></label>
+          <label>Movement threshold <output id="o_thr">12</output>%
+            <input type="range" id="thr" min="3" max="40" value="12"></label>
+        </div>
+      </details>
+    </section>
+
+    <section class="card">
+      <details>
+        <summary>How the camera is used</summary>
+        <p class="muted" style="margin-top:10px">The camera only measures how much the picture changes between frames. Each frame is shrunk to a tiny grayscale image, compared with the last one, then thrown away. Nothing is recorded, saved, or sent anywhere. This page has no network access at all: its Content-Security-Policy, visible in the page source, blocks every outside connection.</p>
+      </details>
+    </section>
+  </div>
+
+  <video id="cam" playsinline muted style="position:fixed;width:1px;height:1px;opacity:0;pointer-events:none" aria-hidden="true"></video>
+</main>
+
+<script>
+(function(){
+const $ = id => document.getElementById(id);
+const S = {phase:'idle', state:'IN', cam:false, stream:null, prev:null, level:0, hist:[],
+           startAt:0, endAt:0, lastBeat:0, lastActive:0, warnAt:0, wake:null, timer:null};
+const CIRC = 678.6;
+const W = 48, H = 36;
+const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+const cx = cv.getContext('2d', {willReadFrequently:true});
+
+const cfg = () => ({hb:+$('hb').value, drop:+$('drop').value, grace:+$('grace').value, thr:+$('thr').value});
+['hb','drop','grace','thr'].forEach(k => {
+  const el = $(k), out = $('o_'+k);
+  el.addEventListener('input', () => { out.textContent = el.value; if(k==='thr') $('mark').style.left = el.value+'%'; });
+});
+$('mark').style.left = $('thr').value + '%';
+
+// age gate
+$('yes').onclick = () => { $('gate').hidden = true; $('app').hidden = false; };
+$('no').onclick = () => { $('sorry').hidden = false; };
+
+const fmt = ms => { const s = Math.floor(ms/1000), m = Math.floor(s/60); return String(m).padStart(2,'0')+':'+String(s%60).padStart(2,'0'); };
+
+function sample(){
+  const v = $('cam');
+  if(!S.stream || v.readyState < 2) return null;
+  cx.drawImage(v, 0, 0, W, H);
+  const d = cx.getImageData(0, 0, W, H).data;
+  const g = new Uint8Array(W*H);
+  for(let i=0,j=0; i<d.length; i+=4, j++) g[j] = (d[i]*77 + d[i+1]*150 + d[i+2]*29) >> 8;
+  let lvl = null;
+  if(S.prev){
+    let c = 0;
+    for(let j=0; j<g.length; j++) if(Math.abs(g[j]-S.prev[j]) > 18) c++;
+    lvl = Math.min(100, (c/g.length)/0.12*100);
+  }
+  S.prev = g;
+  return lvl;
+}
+
+function setState(st, why){
+  S.state = st;
+  document.body.classList.toggle('warn', st==='WARN');
+  document.body.classList.toggle('out', st==='OUT');
+  $('stateLabel').textContent = st==='IN' ? 'You are in' : st==='WARN' ? 'Warning' : 'Out';
+  $('why').textContent = why || '';
+}
+
+function beat(){
+  if(S.phase !== 'running') return;
+  const now = performance.now();
+  S.lastBeat = now;
+  if(S.state === 'WARN'){ S.lastActive = now; setState('IN', 'Back in. Keep going.'); }
+}
+
+function warn(why){ S.warnAt = performance.now(); setState('WARN', why + ' Tap now.'); }
+
+function finish(why){
+  if(S.phase !== 'running') return;
+  S.phase = 'ended'; S.endAt = performance.now();
+  setState('OUT', why);
+  stopCamera(); releaseWake();
+  clearInterval(S.timer);
+  $('resTime').textContent = fmt(S.endAt - S.startAt);
+  $('resWhy').textContent = why;
+  $('result').hidden = false;
+  $('startBtn').hidden = false; $('startBtn').textContent = 'Play again';
+  $('outBtn').hidden = true;
+  $('beatText').textContent = 'Session over';
+  $('arc').style.strokeDashoffset = CIRC;
+  setSettingsDisabled(false);
+  $('clock').textContent = fmt(S.endAt - S.startAt);
+}
+
+function tick(){
+  const now = performance.now(), c = cfg();
+  const lvl = sample();
+  if(lvl !== null) S.level = S.level*0.6 + lvl*0.4;
+  if(S.cam){
+    if(document.hidden || S.level >= c.thr) S.lastActive = now;
+    $('lvlTxt').textContent = Math.round(S.level) + '%';
+  } else $('lvlTxt').textContent = 'camera off';
+  S.hist.push(S.cam ? S.level : 0); if(S.hist.length > 150) S.hist.shift();
+
+  let frac;
+  if(S.state === 'IN'){
+    if(now - S.lastBeat > c.hb*1000) warn('Tap missed.');
+    else if(S.cam && now - S.lastActive > c.drop*1000) warn('No movement.');
+    frac = Math.max(0, 1 - (now - S.lastBeat)/(c.hb*1000));
+  } else {
+    const left = 1 - (now - S.warnAt)/(c.grace*1000);
+    if(left <= 0) return finish('You stopped responding.');
+    frac = Math.max(0, left);
+  }
+  $('arc').style.strokeDashoffset = String(CIRC*(1-frac));
+  $('clock').textContent = fmt(now - S.startAt);
+  $('fill').style.width = S.level + '%';
+  draw();
+}
+
+function draw(){
+  const cn = $('spark'), g = cn.getContext('2d'), w = cn.width, h = cn.height;
+  g.clearRect(0,0,w,h);
+  g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 2; g.setLineDash([6,6]);
+  const ty = h - h*cfg().thr/100; g.beginPath(); g.moveTo(0,ty); g.lineTo(w,ty); g.stroke(); g.setLineDash([]);
+  g.strokeStyle = '#5be0c0'; g.lineWidth = 3; g.lineJoin = 'round'; g.beginPath();
+  S.hist.forEach((v,i) => { const x = i/149*w, y = h - Math.min(100,v)/100*(h-4) - 2; i ? g.lineTo(x,y) : g.moveTo(x,y); });
+  g.stroke();
+}
+
+async function startCamera(){
+  try{
+    S.stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:'user', width:{ideal:320}, height:{ideal:240}}, audio:false});
+    $('cam').srcObject = S.stream; await $('cam').play();
+    S.cam = true;
+  }catch(e){
+    S.cam = false; S.stream = null;
+    return false;
+  }
+  return true;
+}
+function stopCamera(){
+  if(S.stream) S.stream.getTracks().forEach(t => t.stop());
+  S.stream = null; S.prev = null; $('cam').srcObject = null;
+}
+async function getWake(){ try{ S.wake = await navigator.wakeLock.request('screen'); }catch(e){} }
+function releaseWake(){ try{ S.wake && S.wake.release(); }catch(e){} S.wake = null; }
+function setSettingsDisabled(v){ document.querySelectorAll('#settings input').forEach(i => i.disabled = v); if(v) $('settings').open = false; }
+
+async function start(){
+  $('result').hidden = true; $('startBtn').hidden = true;
+  let camNote = '';
+  if($('usecam').checked){
+    const ok = await startCamera();
+    if(!ok) camNote = ' Camera unavailable, using taps only.';
+  } else S.cam = false;
+  S.hist = []; S.level = 0; S.prev = null;
+  const now = performance.now();
+  S.startAt = now; S.lastBeat = now; S.lastActive = now; S.phase = 'running';
+  setState('IN', 'Keep moving and keep tapping.' + camNote);
+  $('beatText').textContent = 'Tap or press any key';
+  $('outBtn').hidden = false;
+  setSettingsDisabled(true);
+  if(document.activeElement) document.activeElement.blur();
+  getWake();
+  clearInterval(S.timer); S.timer = setInterval(tick, 100);
+}
+
+$('startBtn').onclick = start;
+$('beat').addEventListener('pointerdown', e => { e.preventDefault(); beat(); });
+$('outBtn').onclick = () => finish('You tapped out.');
+
+// any key counts as a heartbeat while a session runs
+addEventListener('keydown', e => {
+  if(S.phase !== 'running') return;
+  if(e.target.matches('input,select,textarea')) return;
+  e.preventDefault(); beat();
+});
+addEventListener('keyup', e => { if(S.phase === 'running' && e.key === ' ') e.preventDefault(); });
+
+document.addEventListener('visibilitychange', () => { if(!document.hidden && S.phase==='running') getWake(); });
+addEventListener('pagehide', () => { stopCamera(); releaseWake(); });
+})();
+</script>
+</body>
+</html>
