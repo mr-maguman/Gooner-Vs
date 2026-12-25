@@ -4,7 +4,7 @@
 <!-- Copyright (c) 2026 mr-maguman. All rights reserved. Copying or redistributing this code without written permission is prohibited. -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'unsafe-inline'; img-src data:; media-src blob: mediastream: https:; connect-src https://0.peerjs.com wss://0.peerjs.com; frame-src https:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'unsafe-inline'; img-src data:; media-src blob: mediastream: https:; connect-src https://0.peerjs.com wss://0.peerjs.com wss://relay.damus.io wss://nos.lol wss://relay.primal.net; frame-src https:">
 <title>Gooner Vs</title>
 <style>
 :root{
@@ -27,7 +27,7 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}
 .panel{display:flex;flex-direction:column;gap:12px}
 .panel h2{margin:0;font-size:.72rem;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
 .head{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
-.row{display:flex;align-items:center;gap:8px}
+.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .stack{display:grid;gap:8px}
 
 .btn{background:var(--text);color:#151513;font-weight:600;padding:11px 16px;border-radius:4px;width:100%;font-size:.95rem;transition:background .15s}
@@ -114,6 +114,11 @@ body.out #arc{stroke:var(--out)}
 .res-r .tm{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-variant-numeric:tabular-nums;font-size:.95rem}
 .tag{font-size:.62rem;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);border:1px solid var(--accent);border-radius:3px;padding:1px 5px;margin-left:8px;font-weight:600;vertical-align:middle}
 
+/* public directory */
+.pub-item{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px;border:1px solid var(--line);border-radius:6px;background:var(--bg)}
+.pub-meta{display:grid;gap:2px;min-width:0}
+.pub-name{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
 /* chat */
 #chatLog{height:180px;overflow:auto;display:grid;gap:4px;align-content:start;font-size:.95rem;border:1px solid var(--line);border-radius:4px;padding:10px;background:var(--bg)}
 
@@ -137,7 +142,11 @@ details summary{cursor:pointer;color:var(--muted);font-size:.9rem}
 body:not(.tab-rec) .rec{display:none}
 body.tab-rec .layout{display:flex;flex-direction:column}
 body.tab-rec .layout .panel:not(.rec){display:none}
+body:not(.tab-pub) .pub{display:none}
+body.tab-pub .layout{display:flex;flex-direction:column}
+body.tab-pub .layout .panel:not(.pub){display:none}
 #recCard{order:6}
+#pubCard{order:1}
 </style>
 </head>
 <body>
@@ -153,11 +162,27 @@ body.tab-rec .layout .panel:not(.rec){display:none}
 <div id="app" hidden>
   <header class="top">
     <h1>Gooner Vs</h1>
-    <div class="row"><button class="btn ghost on" id="tabPlay">Play</button><button class="btn ghost" id="tabRec">Records</button></div>
+    <div class="row">
+      <button class="btn ghost on" id="tabPlay">Play</button>
+      <button class="btn ghost" id="tabPub">Public</button>
+      <button class="btn ghost" id="tabRec">Records</button>
+    </div>
   </header>
 
   <div class="layout">
     <div class="col">
+
+      <section class="panel pub" id="pubCard">
+        <div class="head"><h2>Public rooms (Nostr)</h2><span class="muted" id="pubStatus">Idle</span></div>
+        <p class="muted">People who list their room here appear publicly via Nostr relays. Only the session that created a listing can update or remove it. No personal data or camera frames are sent.</p>
+        <div class="row">
+          <button class="btn" id="pubAdd">Add my room</button>
+          <button class="btn ghost" id="pubRemove">Remove my room</button>
+          <button class="btn ghost" id="pubRefresh">Refresh</button>
+        </div>
+        <p class="muted" id="pubMsg"></p>
+        <div id="pubList" class="stack"></div>
+      </section>
 
       <section class="panel" id="vidCard">
         <div class="head"><h2>Watch together</h2></div>
@@ -208,7 +233,7 @@ body.tab-rec .layout .panel:not(.rec){display:none}
       <section class="panel" id="camInfo">
         <details>
           <summary>How the camera is used</summary>
-          <p class="muted" style="margin-top:10px">The camera only measures how much the picture changes between frames. Each frame is shrunk to a tiny grayscale image, compared with the last one, then thrown away. Nothing is recorded, saved, or sent anywhere. In a room, only your nickname, status, movement number, timer, chat messages, and video links you post are shared with the other players. Video and embed links load directly in each player's browser, so the site hosting them can see that player's connection. The page's Content-Security-Policy, visible in the page source, limits the page's own data connections to the room service. Embedded players run in a sandboxed frame and never receive camera data.</p>
+          <p class="muted" style="margin-top:10px">The camera only measures how much the picture changes between frames. Each frame is shrunk to a tiny grayscale image, compared with the last one, then thrown away. Nothing is recorded, saved, or sent anywhere. In a room, only your nickname, status, movement number, timer, chat messages, and video links you post are shared with the other players. Video and embed links load directly in each player's browser, so the site hosting them can see that player's connection. The page's Content-Security-Policy, visible in the page source, limits the page's own data connections to the room service and Nostr relays. Embedded players run in a sandboxed frame and never receive camera data.</p>
         </details>
       </section>
 
@@ -278,6 +303,7 @@ body.tab-rec .layout .panel:not(.rec){display:none}
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/nostr-tools@2.10.4/lib/nostr.bundle.min.js"></script>
 <script>
 (function(){
 const $ = id => document.getElementById(id);
@@ -326,7 +352,7 @@ function setState(st, why){
   $('why').textContent = why || '';
 }
 
-const TAPWIN = 5000; // tap window in ms. Change 5000 to make the window longer or shorter
+const TAPWIN = 5000;
 function tapOpen(now){
   const hbMs = hbNow(cfg(), now)*1000;
   if(S.state === 'WARN') return true;
@@ -487,7 +513,6 @@ $('startBtn').onclick = onStart;
 $('beat').addEventListener('pointerdown', e => { e.preventDefault(); beat(); });
 $('outBtn').onclick = () => finish('You tapped out.');
 
-// any key counts as a heartbeat while a session runs
 addEventListener('keydown', e => {
   if(S.phase !== 'running') return;
   if(e.target.matches('input,select,textarea')) return;
@@ -586,6 +611,7 @@ function renderScore(){
   box.appendChild(c);
 }
 function leave(keep){
+  if(Nostr.listed) removePublicRoom(true);
   clearInterval(R.timer); R.timer = null;
   try{ R.conns.forEach(c => c.close()); }catch(e){}
   try{ R.peer && R.peer.destroy(); }catch(e){}
@@ -630,7 +656,6 @@ function hostRoom(){
       R.conns.delete(conn.peer);
       const p = R.roster.get(conn.peer); if(!p) return;
       if(p.s === 'IN' || p.s === 'WARN'){
-        // keep their state for 10 seconds so a short connection drop does not knock them out
         R.goneT.set(conn.peer, setTimeout(() => { R.goneT.delete(conn.peer); const q = R.roster.get(conn.peer); if(q){ q.s = 'OUT'; q.gone = true; q.rd = false; q.lvl = 0; } }, 10000));
       } else R.roster.delete(conn.peer);
     };
@@ -649,6 +674,7 @@ function applyCfg(c){
   }
 }
 function joinRoom(hostId){
+  if(!/^gvs[\w-]{6,40}$/.test(String(hostId||''))){ rmsg('Invalid room ID.'); return; }
   if(typeof Peer === 'undefined'){ rmsg('Could not load the room library.'); return; }
   leave(); rmsg('Joining...');
   const peer = R.peer = new Peer();
@@ -854,6 +880,160 @@ vidEl.addEventListener('play', () => { if(!vlock) net({t:'vid', a:'play', time:v
 vidEl.addEventListener('pause', () => { if(!vlock) net({t:'vid', a:'pause', time:vidEl.currentTime}); });
 vidEl.addEventListener('seeked', () => { if(!vlock) net({t:'vid', a:'seek', time:vidEl.currentTime}); });
 vidEl.addEventListener('error', () => { $('vidMsg').textContent = 'This link could not be played. Use a direct video file link that allows playback.'; });
+
+/* ===== NOSTR PUBLIC DIRECTORY ===== */
+const RELAYS = ['wss://relay.damus.io', 'wss://nos.lol', 'wss://relay.primal.net'];
+const PUB_TAG = 'goonervs-public-v1';
+const Nostr = {sk:null, pk:null, listed:false, hb:null, rooms:new Map(), sockets:[]};
+
+function nostrLib(){
+  const g = window.NostrTools || window.nostrTools || null;
+  if(!g || !g.generateSecretKey || !g.getPublicKey || !g.finalizeEvent || !g.verifyEvent) return null;
+  return g;
+}
+function ensureKeys(){
+  const lib = nostrLib();
+  if(!lib) return null;
+  if(!Nostr.sk){ Nostr.sk = lib.generateSecretKey(); Nostr.pk = lib.getPublicKey(Nostr.sk); }
+  return lib;
+}
+function sendRelays(payload){
+  const raw = JSON.stringify(payload);
+  RELAYS.forEach(url => {
+    try{
+      const ws = new WebSocket(url);
+      ws.onopen = () => { ws.send(raw); setTimeout(() => { try{ ws.close(); }catch(e){} }, 1400); };
+      ws.onerror = () => {};
+    }catch(e){}
+  });
+}
+function signRoomEvent(open){
+  const lib = ensureKeys();
+  if(!lib || !R.host || !R.myId) return null;
+  const count = Math.max(1, Math.min(MAX, 1 + R.roster.size));
+  const payload = open ? JSON.stringify({
+    id: R.myId,
+    name: clean($('myName').value) || 'player',
+    count: count,
+    max: MAX,
+    live: !!R.live
+  }) : '';
+  return lib.finalizeEvent({
+    kind: 30078,
+    created_at: Math.floor(Date.now()/1000),
+    tags: [['d', R.myId], ['t', PUB_TAG]],
+    content: payload
+  }, Nostr.sk);
+}
+function addPublicRoom(){
+  if(!R.host || !R.myId){ $('pubMsg').textContent = 'Create a room first, then click Add my room.'; return; }
+  const ev = signRoomEvent(true);
+  if(!ev){ $('pubMsg').textContent = 'Nostr signing library unavailable.'; return; }
+  Nostr.listed = true;
+  $('pubStatus').textContent = 'Listed';
+  $('pubMsg').textContent = 'Publishing your room to Nostr relays...';
+  sendRelays(['EVENT', ev]);
+  clearInterval(Nostr.hb);
+  Nostr.hb = setInterval(() => {
+    if(!R.host || !Nostr.listed) return;
+    const e = signRoomEvent(true);
+    if(e) sendRelays(['EVENT', e]);
+  }, 25000);
+  setTimeout(refreshPublicRooms, 800);
+}
+function removePublicRoom(silent){
+  clearInterval(Nostr.hb); Nostr.hb = null;
+  const was = Nostr.listed;
+  Nostr.listed = false;
+  $('pubStatus').textContent = 'Idle';
+  if(was && R.host && R.myId){
+    const ev = signRoomEvent(false);
+    if(ev) sendRelays(['EVENT', ev]);
+  }
+  if(!silent) $('pubMsg').textContent = 'Removed your room listing.';
+  setTimeout(refreshPublicRooms, 500);
+}
+function renderPublicRooms(){
+  const box = $('pubList'); box.textContent = '';
+  const nowSec = Math.floor(Date.now()/1000);
+  const items = Array.from(Nostr.rooms.values())
+    .filter(r => nowSec - r.ts <= 120)
+    .sort((a,b) => b.ts - a.ts)
+    .slice(0, 20);
+  if(!items.length){
+    const p = document.createElement('p'); p.className = 'muted'; p.textContent = 'No active public rooms found right now.';
+    box.appendChild(p); return;
+  }
+  items.forEach(r => {
+    const row = document.createElement('div'); row.className = 'pub-item';
+    const meta = document.createElement('div'); meta.className = 'pub-meta';
+    const nm = document.createElement('span'); nm.className = 'pub-name';
+    nm.textContent = r.name + (Nostr.pk && r.pubkey === Nostr.pk ? ' (yours)' : '');
+    const sub = document.createElement('span'); sub.className = 'muted';
+    sub.textContent = `${r.count}/${MAX} players · ${r.live ? 'In round' : 'Open'}`;
+    meta.append(nm, sub);
+    const btn = document.createElement('button'); btn.className = 'btn ghost'; btn.style.width = 'auto';
+    btn.textContent = r.id === R.myId ? 'Hosting' : 'Join';
+    btn.disabled = r.id === R.myId || r.count >= MAX;
+    btn.onclick = () => { showTab('play'); joinRoom(r.id); };
+    row.append(meta, btn);
+    box.appendChild(row);
+  });
+}
+function refreshPublicRooms(){
+  const lib = nostrLib();
+  Nostr.sockets.forEach(ws => { try{ ws.close(); }catch(e){} });
+  Nostr.sockets = [];
+  Nostr.rooms.clear();
+  renderPublicRooms();
+  $('pubMsg').textContent = 'Checking relays...';
+  const since = Math.floor(Date.now()/1000) - 120;
+  const sub = 'gvs' + Array.from(crypto.getRandomValues(new Uint8Array(6)), b => (b%36).toString(36)).join('');
+  RELAYS.forEach(url => {
+    try{
+      const ws = new WebSocket(url);
+      Nostr.sockets.push(ws);
+      ws.onopen = () => {
+        ws.send(JSON.stringify(['REQ', sub, {kinds:[30078], '#t':[PUB_TAG], since, limit:40}]));
+      };
+      ws.onmessage = e => {
+        try{
+          const msg = JSON.parse(e.data);
+          if(!Array.isArray(msg) || msg[0] !== 'EVENT' || !msg[2]) return;
+          const ev = msg[2];
+          if(ev.kind !== 30078 || typeof ev.pubkey !== 'string' || !/^[0-9a-f]{64}$/.test(ev.pubkey)) return;
+          if(lib && !lib.verifyEvent(ev)) return;
+          const dTag = Array.isArray(ev.tags) ? ev.tags.find(t => Array.isArray(t) && t[0] === 'd' && typeof t[1] === 'string') : null;
+          if(!dTag || !/^gvs[\w-]{6,40}$/.test(dTag[1])) return;
+          const key = ev.pubkey + ':' + dTag[1];
+          if(!ev.content){ Nostr.rooms.delete(key); renderPublicRooms(); return; }
+          if(ev.content.length > 600) return;
+          const data = JSON.parse(ev.content);
+          if(!data || data.id !== dTag[1]) return;
+          const prev = Nostr.rooms.get(key);
+          if(!prev || ev.created_at >= prev.ts){
+            Nostr.rooms.set(key, {
+              id: dTag[1],
+              pubkey: ev.pubkey,
+              name: clean(data.name) || 'player',
+              count: Math.max(1, Math.min(MAX, Math.round(+data.count || 1))),
+              live: !!data.live,
+              ts: ev.created_at
+            });
+            renderPublicRooms();
+          }
+        }catch(_){}
+      };
+      ws.onerror = () => {};
+      setTimeout(() => { try{ ws.close(); }catch(_){} }, 4000);
+    }catch(_){}
+  });
+  setTimeout(() => { $('pubMsg').textContent = ''; }, 1500);
+}
+$('pubAdd').onclick = addPublicRoom;
+$('pubRemove').onclick = () => removePublicRoom(false);
+$('pubRefresh').onclick = refreshPublicRooms;
+
 /* ===== EXTRAS ===== */
 function hbNow(c, now){
   let v = Math.max(5, c.hb - Math.floor((now - S.startAt)/60000)*c.shrink);
@@ -957,14 +1137,20 @@ $('recClear').onclick = () => {
   clearArm = 0; b.textContent = 'Clear records'; saveRec(emptyRec()); renderRec();
 };
 
-function showTab(rec){
-  document.body.classList.toggle('tab-rec', rec);
-  $('tabPlay').classList.toggle('on', !rec);
-  $('tabRec').classList.toggle('on', rec);
+function showTab(tab){
+  const isRec = tab === 'rec';
+  const isPub = tab === 'pub';
+  document.body.classList.toggle('tab-rec', isRec);
+  document.body.classList.toggle('tab-pub', isPub);
+  $('tabPlay').classList.toggle('on', !isRec && !isPub);
+  $('tabPub').classList.toggle('on', isPub);
+  $('tabRec').classList.toggle('on', isRec);
+  if(isPub) refreshPublicRooms();
 }
-$('tabPlay').onclick = () => showTab(false);
-$('tabRec').onclick = () => showTab(true);
-showTab(false); renderRec();
+$('tabPlay').onclick = () => showTab('play');
+$('tabPub').onclick = () => showTab('pub');
+$('tabRec').onclick = () => showTab('rec');
+showTab('play'); renderRec();
 roomUI(false); syncChat();
 if(hashRoom()) rmsg('You were invited to a room. Enter a nickname, then tap Join room.');
 })();
