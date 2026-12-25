@@ -178,13 +178,15 @@ body.tab-pub .layout .panel:not(.pub){display:none}
 
       <section class="panel pub" id="pubPlayersCard">
         <div class="head"><h2>Players &amp; friends (Nostr)</h2><span class="muted" id="mePubStatus">Hidden</span></div>
-        <p class="muted">Share your nickname publicly so other players can add you as a friend. Your friends list stays private in your browser. Only your device's key can update or remove your listing.</p>
+        <p class="muted">Share your nickname publicly so others can send friend requests. Incoming requests can be accepted or declined; direct P2P rooms can still fail on strict mobile NATs without a TURN server.</p>
         <div class="row">
           <button class="btn" id="mePubAdd">Add me to public</button>
           <button class="btn ghost" id="mePubRemove">Remove me</button>
           <button class="btn ghost" id="mePubRefresh">Refresh</button>
         </div>
         <p class="muted" id="mePubMsg"></p>
+        <div class="subhead">Incoming friend requests</div>
+        <div id="requestsList" class="stack"></div>
         <div class="subhead">Your friends</div>
         <div id="friendsList" class="stack"></div>
         <div class="subhead">Public players online</div>
@@ -544,7 +546,15 @@ addEventListener('pagehide', () => { stopCamera(); releaseWake(); });
 
 /* ===== ROOMS ===== */
 const MAX = 4, OKS = ['IDLE','IN','WARN','OUT'];
-const R = {peer:null, host:false, in:false, hostConn:null, conns:new Map(), roster:new Map(), myId:null, timer:null, counting:false, cd:null, cdI:null, vurl:'', ksig:'', vkind:'', live:false, goneT:new Map()};
+const PEER_CFG = {
+  config: {
+    iceServers: [
+      { urls: 'stun:stun.l.google.com:19302' },
+      { urls: 'stun:stun1.l.google.com:19302' }
+    ]
+  }
+};
+const R = {peer:null, host:false, in:false, hostConn:null, conns:new Map(), roster:new Map(), myId:null, timer:null, counting:false, cd:null, cdI:null, vurl:'', ksig:'', vkind:'', live:false, goneT:new Map(), joinT:null};
 const clean = s => String(s||'').replace(/[^\w .\-]/g,'').trim().slice(0,16);
 const san = (p,id) => ({id:id, name:clean(p.name)||'player', s:OKS.includes(p.s)?p.s:'IDLE', lvl:Math.max(0,Math.min(100,+p.lvl||0)), ms:Math.max(0,+p.ms||0), rd:!!p.rd, gone:!!p.gone});
 const rmsg = t => { $('roomMsg').textContent = t; };
@@ -630,6 +640,7 @@ function renderScore(){
   box.appendChild(c);
 }
 function leave(keep){
+  clearTimeout(R.joinT); R.joinT = null;
   if(Nostr.listed) removePublicRoom(true);
   clearInterval(R.timer); R.timer = null;
   try{ R.conns.forEach(c => c.close()); }catch(e){}
@@ -647,10 +658,11 @@ function hostRoom(){
   leave();
   const id = 'gvs' + Array.from(crypto.getRandomValues(new Uint8Array(12)), b => (b%36).toString(36)).join('');
   R.host = true; R.myId = id; rmsg('Creating room...');
-  const peer = R.peer = new Peer(id);
+  const peer = R.peer = new Peer(id, PEER_CFG);
   peer.on('open', () => {
     $('roomLink').value = location.origin + location.pathname + '#room=' + id;
     roomUI(true); rmsg('Room ready. Send the link to up to 3 friends.');
+    if(Nostr.meListed) publishPlayerPresence(true);
     R.timer = setInterval(() => {
       const list = [mine()].concat(Array.from(R.roster.values()));
       renderBoard(list); syncKick(list);
@@ -696,9 +708,19 @@ function joinRoom(hostId){
   if(!/^gvs[\w-]{6,40}$/.test(String(hostId||''))){ rmsg('Invalid room ID.'); return; }
   if(typeof Peer === 'undefined'){ rmsg('Could not load the room library.'); return; }
   leave(); rmsg('Joining...');
-  const peer = R.peer = new Peer();
+  const peer = R.peer = new Peer(PEER_CFG);
   let tries = 0, over = false, opened = false, pend = false;
   const dead = () => over || R.peer !== peer || peer.destroyed;
+  const armJoinTimeout = () => {
+    clearTimeout(R.joinT);
+    R.joinT = setTimeout(() => {
+      if(dead() || opened) return;
+      over = true;
+      rmsg('Timed out connecting to host (host offline or strict NAT/firewall blocking P2P).');
+      leave(true);
+    }, 10000);
+  };
+  armJoinTimeout();
   const retry = () => {
     if(dead() || pend) return;
     if(!opened || tries >= 5){ rmsg('The host left the room.'); leave(true); return; }
@@ -709,9 +731,10 @@ function joinRoom(hostId){
     }, 2000);
   };
   const attach = conn => {
-   R.hostConn = conn;
+    R.hostConn = conn;
     conn.on('data', d => { if(d && d.t === 'sab') sabHit(d); });
     conn.on('open', () => {
+      clearTimeout(R.joinT); R.joinT = null;
       opened = true; tries = 0; roomUI(true); rmsg('Connected.');
       clearInterval(R.timer);
       R.timer = setInterval(() => { if(conn.open) conn.send(Object.assign({t:'st'}, mine())); }, 500);
@@ -727,12 +750,16 @@ function joinRoom(hostId){
       else if(d.t==='abort') hideCount();
       else if(d.t==='go'){ clearInterval(R.cdI); applyCfg(d.cfg); if(S.ready) begin(); }
     });
+    conn.on('error', () => { if(!opened){ clearTimeout(R.joinT); over = true; rmsg('Could not connect to room.'); leave(true); } });
     conn.on('close', () => { if(conn !== R.hostConn) return; retry(); });
   };
   peer.on('open', id => { R.myId = id; attach(peer.connect(hostId, {reliable:true})); });
   peer.on('error', e => {
     if(opened && e.type==='peer-unavailable'){ retry(); return; }
-    rmsg(e.type==='peer-unavailable' ? 'Room not found. Ask for a new link.' : 'Connection error: ' + (e.type || 'unknown'));
+    clearTimeout(R.joinT); R.joinT = null;
+    over = true;
+    rmsg(e.type==='peer-unavailable' ? 'Room not found or host is offline.' : 'Connection error: ' + (e.type || 'unknown'));
+    leave(true);
   });
 }
 $('makeRoom').onclick = hostRoom;
@@ -900,17 +927,21 @@ vidEl.addEventListener('pause', () => { if(!vlock) net({t:'vid', a:'pause', time
 vidEl.addEventListener('seeked', () => { if(!vlock) net({t:'vid', a:'seek', time:vidEl.currentTime}); });
 vidEl.addEventListener('error', () => { $('vidMsg').textContent = 'This link could not be played. Use a direct video file link that allows playback.'; });
 
-/* ===== NOSTR PUBLIC DIRECTORY (ROOMS + INDIVIDUAL PLAYERS/FRIENDS) ===== */
+/* ===== NOSTR PUBLIC DIRECTORY (ROOMS + FRIEND REQUESTS + FRIENDS) ===== */
 const RELAYS = ['wss://relay.damus.io', 'wss://nos.lol', 'wss://relay.primal.net'];
 const PUB_TAG = 'goonervs-public-v1';
 const PLAYER_TAG = 'goonervs-players-v1';
+const FREQ_TAG = 'goonervs-freq-v1';
+const FRIEND_ACK_TAG = 'goonervs-friends-v1';
 const KEY_SK = 'goonervs_nostr_sk';
 const KEY_FRIENDS = 'goonervs_friends';
+const KEY_SENT = 'goonervs_sent_reqs';
 
 const Nostr = {
   sk: null, pk: null,
   listed: false, hb: null, rooms: new Map(),
   meListed: false, meHb: null, players: new Map(),
+  incoming: new Map(),
   sockets: []
 };
 
@@ -957,19 +988,28 @@ function loadFriends(){
 function saveFriends(list){
   try{ localStorage.setItem(KEY_FRIENDS, JSON.stringify(list.slice(0, 100))); }catch(e){}
 }
-function addFriend(pk, name){
+function loadSent(){
+  try{
+    const raw = JSON.parse(localStorage.getItem(KEY_SENT));
+    return Array.isArray(raw) ? raw.filter(x => typeof x === 'string' && /^[0-9a-f]{64}$/.test(x)) : [];
+  }catch(e){ return []; }
+}
+function saveSent(list){
+  try{ localStorage.setItem(KEY_SENT, JSON.stringify(list.slice(0, 100))); }catch(e){}
+}
+function addFriendLocal(pk, name){
   if(!/^[0-9a-f]{64}$/.test(pk) || (Nostr.pk && pk === Nostr.pk)) return;
   const list = loadFriends();
   if(!list.some(f => f.pk === pk)){
     list.push({pk, name: clean(name) || 'player'});
     saveFriends(list);
   }
-  renderFriends(); renderPlayers();
+  renderRequests(); renderFriends(); renderPlayers();
 }
-function removeFriend(pk){
+function removeFriendLocal(pk){
   const list = loadFriends().filter(f => f.pk !== pk);
   saveFriends(list);
-  renderFriends(); renderPlayers();
+  renderRequests(); renderFriends(); renderPlayers();
 }
 function sendRelays(payload){
   const raw = JSON.stringify(payload);
@@ -982,8 +1022,74 @@ function sendRelays(payload){
   });
 }
 
+/* --- Friend requests + mutual confirmation --- */
+function sendFriendRequest(targetPk, targetName){
+  const lib = ensureKeys();
+  if(!lib || !/^[0-9a-f]{64}$/.test(targetPk) || targetPk === Nostr.pk) return;
+  const ev = lib.finalizeEvent({
+    kind: 30078,
+    created_at: Math.floor(Date.now()/1000),
+    tags: [['d', 'freq-' + Nostr.pk + '-' + targetPk], ['t', FREQ_TAG], ['p', targetPk]],
+    content: JSON.stringify({status: 'pending', name: clean($('myName').value) || 'player'})
+  }, Nostr.sk);
+  sendRelays(['EVENT', ev]);
+  const sent = loadSent();
+  if(!sent.includes(targetPk)){ sent.push(targetPk); saveSent(sent); }
+  $('mePubMsg').textContent = 'Friend request sent to ' + (clean(targetName) || shortPk(targetPk)) + '.';
+  renderPlayers();
+}
+function publishFriendAck(targetPk, accepted){
+  const lib = ensureKeys();
+  if(!lib || !/^[0-9a-f]{64}$/.test(targetPk)) return;
+  const ev = lib.finalizeEvent({
+    kind: 30078,
+    created_at: Math.floor(Date.now()/1000),
+    tags: [['d', 'fack-' + Nostr.pk + '-' + targetPk], ['t', FRIEND_ACK_TAG], ['p', targetPk]],
+    content: accepted ? JSON.stringify({status: 'accepted', name: clean($('myName').value) || 'player'}) : ''
+  }, Nostr.sk);
+  sendRelays(['EVENT', ev]);
+}
+function acceptRequest(fromPk, name){
+  addFriendLocal(fromPk, name);
+  publishFriendAck(fromPk, true);
+  Nostr.incoming.delete(fromPk);
+  $('mePubMsg').textContent = 'Accepted friend request from ' + (clean(name) || shortPk(fromPk)) + '.';
+  renderRequests();
+}
+function declineRequest(fromPk){
+  publishFriendAck(fromPk, false);
+  Nostr.incoming.delete(fromPk);
+  $('mePubMsg').textContent = 'Declined friend request.';
+  renderRequests();
+}
+function renderRequests(){
+  const box = $('requestsList'); box.textContent = '';
+  const friendSet = new Set(loadFriends().map(f => f.pk));
+  const items = Array.from(Nostr.incoming.values()).filter(r => !friendSet.has(r.pk));
+  if(!items.length){
+    const p = document.createElement('p'); p.className = 'muted';
+    p.textContent = 'No pending requests.';
+    box.appendChild(p); return;
+  }
+  items.forEach(r => {
+    const row = document.createElement('div'); row.className = 'pub-item';
+    const meta = document.createElement('div'); meta.className = 'pub-meta';
+    const nm = document.createElement('span'); nm.className = 'pub-name'; nm.textContent = r.name;
+    const sub = document.createElement('span'); sub.className = 'pub-id'; sub.textContent = shortPk(r.pk) + ' · Wants to be friends';
+    meta.append(nm, sub);
+    const acts = document.createElement('div'); acts.className = 'pub-actions';
+    const ab = document.createElement('button'); ab.className = 'btn ghost'; ab.style.width = 'auto';
+    ab.textContent = 'Accept'; ab.onclick = () => acceptRequest(r.pk, r.name);
+    const db = document.createElement('button'); db.className = 'btn ghost'; db.style.width = 'auto';
+    db.textContent = 'Decline'; db.onclick = () => declineRequest(r.pk);
+    acts.append(ab, db);
+    row.append(meta, acts);
+    box.appendChild(row);
+  });
+}
+
 /* --- Individual players --- */
-function signPlayerEvent(open){
+function publishPlayerPresence(open){
   const lib = ensureKeys();
   if(!lib) return null;
   const payload = open ? JSON.stringify({
@@ -998,7 +1104,7 @@ function signPlayerEvent(open){
   }, Nostr.sk);
 }
 function addMePublic(){
-  const ev = signPlayerEvent(true);
+  const ev = publishPlayerPresence(true);
   if(!ev){ $('mePubMsg').textContent = 'Nostr signing library unavailable.'; return; }
   Nostr.meListed = true;
   $('mePubStatus').textContent = 'Listed';
@@ -1007,7 +1113,7 @@ function addMePublic(){
   clearInterval(Nostr.meHb);
   Nostr.meHb = setInterval(() => {
     if(!Nostr.meListed) return;
-    const e = signPlayerEvent(true);
+    const e = publishPlayerPresence(true);
     if(e) sendRelays(['EVENT', e]);
   }, 25000);
   setTimeout(refreshPublicPlayers, 800);
@@ -1018,7 +1124,7 @@ function removeMePublic(silent){
   Nostr.meListed = false;
   $('mePubStatus').textContent = 'Hidden';
   if(was){
-    const ev = signPlayerEvent(false);
+    const ev = publishPlayerPresence(false);
     if(ev) sendRelays(['EVENT', ev]);
   }
   if(!silent) $('mePubMsg').textContent = 'Removed you from the public player list.';
@@ -1029,7 +1135,7 @@ function renderFriends(){
   const list = loadFriends();
   if(!list.length){
     const p = document.createElement('p'); p.className = 'muted';
-    p.textContent = 'No friends added yet. Add someone from the list below.';
+    p.textContent = 'No friends added yet.';
     box.appendChild(p); return;
   }
   const nowSec = Math.floor(Date.now()/1000);
@@ -1038,21 +1144,18 @@ function renderFriends(){
     const online = live && (nowSec - live.ts <= 180);
     const row = document.createElement('div'); row.className = 'pub-item';
     const meta = document.createElement('div'); meta.className = 'pub-meta';
-    const nm = document.createElement('span'); nm.className = 'pub-name';
-    nm.textContent = (online ? live.name : f.name);
+    const nm = document.createElement('span'); nm.className = 'pub-name'; nm.textContent = online ? live.name : f.name;
     const sub = document.createElement('span'); sub.className = 'pub-id';
     sub.textContent = shortPk(f.pk) + ' · ' + (online ? (live.roomId ? 'In a room' : 'Online') : 'Offline');
     meta.append(nm, sub);
     const acts = document.createElement('div'); acts.className = 'pub-actions';
     if(online && live.roomId && live.roomId !== R.myId){
       const jb = document.createElement('button'); jb.className = 'btn ghost'; jb.style.width = 'auto';
-      jb.textContent = 'Join room';
-      jb.onclick = () => { showTab('play'); joinRoom(live.roomId); };
+      jb.textContent = 'Join room'; jb.onclick = () => { showTab('play'); joinRoom(live.roomId); };
       acts.appendChild(jb);
     }
     const rb = document.createElement('button'); rb.className = 'btn ghost'; rb.style.width = 'auto';
-    rb.textContent = 'Remove';
-    rb.onclick = () => removeFriend(f.pk);
+    rb.textContent = 'Remove'; rb.onclick = () => removeFriendLocal(f.pk);
     acts.appendChild(rb);
     row.append(meta, acts);
     box.appendChild(row);
@@ -1062,6 +1165,7 @@ function renderPlayers(){
   const box = $('playersList'); box.textContent = '';
   const nowSec = Math.floor(Date.now()/1000);
   const friendSet = new Set(loadFriends().map(f => f.pk));
+  const sentSet = new Set(loadSent());
   const items = Array.from(Nostr.players.values())
     .filter(p => nowSec - p.ts <= 180)
     .sort((a,b) => b.ts - a.ts)
@@ -1074,30 +1178,28 @@ function renderPlayers(){
   items.forEach(p => {
     const isMe = Nostr.pk && p.pk === Nostr.pk;
     const isFriend = friendSet.has(p.pk);
+    const isPending = sentSet.has(p.pk) && !isFriend;
     const row = document.createElement('div'); row.className = 'pub-item';
     const meta = document.createElement('div'); meta.className = 'pub-meta';
-    const nm = document.createElement('span'); nm.className = 'pub-name';
-    nm.textContent = p.name + (isMe ? ' (you)' : '');
+    const nm = document.createElement('span'); nm.className = 'pub-name'; nm.textContent = p.name + (isMe ? ' (you)' : '');
     const sub = document.createElement('span'); sub.className = 'pub-id';
-    sub.textContent = shortPk(p.pk) + (p.roomId ? ' · Hosting room' : ' · Looking for players');
+    sub.textContent = shortPk(p.pk) + (p.roomId ? ' · Hosting room' : ' · Online');
     meta.append(nm, sub);
     const acts = document.createElement('div'); acts.className = 'pub-actions';
     if(!isMe){
       if(isFriend){
         const rb = document.createElement('button'); rb.className = 'btn ghost'; rb.style.width = 'auto';
-        rb.textContent = 'Remove friend';
-        rb.onclick = () => removeFriend(p.pk);
+        rb.textContent = 'Remove friend'; rb.onclick = () => removeFriendLocal(p.pk);
         acts.appendChild(rb);
       } else {
         const ab = document.createElement('button'); ab.className = 'btn ghost'; ab.style.width = 'auto';
-        ab.textContent = 'Add friend';
-        ab.onclick = () => addFriend(p.pk, p.name);
+        ab.textContent = isPending ? 'Requested' : 'Add friend';
+        ab.onclick = () => sendFriendRequest(p.pk, p.name);
         acts.appendChild(ab);
       }
       if(p.roomId && p.roomId !== R.myId){
         const jb = document.createElement('button'); jb.className = 'btn ghost'; jb.style.width = 'auto';
-        jb.textContent = 'Join room';
-        jb.onclick = () => { showTab('play'); joinRoom(p.roomId); };
+        jb.textContent = 'Join room'; jb.onclick = () => { showTab('play'); joinRoom(p.roomId); };
         acts.appendChild(jb);
       }
     }
@@ -1106,17 +1208,22 @@ function renderPlayers(){
   });
 }
 function refreshPublicPlayers(){
-  const lib = nostrLib();
+  const lib = ensureKeys();
   Nostr.players.clear();
-  renderFriends(); renderPlayers();
+  Nostr.incoming.clear();
+  renderRequests(); renderFriends(); renderPlayers();
   $('mePubMsg').textContent = 'Checking relays...';
-  const since = Math.floor(Date.now()/1000) - 180;
-  const sub = 'gvp' + Array.from(crypto.getRandomValues(new Uint8Array(6)), b => (b%36).toString(36)).join('');
+  const since = Math.floor(Date.now()/1000) - 86400;
+  const subP = 'gvp' + Array.from(crypto.getRandomValues(new Uint8Array(6)), b => (b%36).toString(36)).join('');
+  const subR = 'gvr' + Array.from(crypto.getRandomValues(new Uint8Array(6)), b => (b%36).toString(36)).join('');
   RELAYS.forEach(url => {
     try{
       const ws = new WebSocket(url);
       ws.onopen = () => {
-        ws.send(JSON.stringify(['REQ', sub, {kinds:[30078], '#t':[PLAYER_TAG], since, limit:60}]));
+        ws.send(JSON.stringify(['REQ', subP, {kinds:[30078], '#t':[PLAYER_TAG], since: Math.floor(Date.now()/1000)-180, limit:60}]));
+        if(lib && Nostr.pk){
+          ws.send(JSON.stringify(['REQ', subR, {kinds:[30078], '#t':[FREQ_TAG, FRIEND_ACK_TAG], '#p':[Nostr.pk], since, limit:60}]));
+        }
       };
       ws.onmessage = e => {
         try{
@@ -1125,22 +1232,38 @@ function refreshPublicPlayers(){
           const ev = msg[2];
           if(ev.kind !== 30078 || typeof ev.pubkey !== 'string' || !/^[0-9a-f]{64}$/.test(ev.pubkey)) return;
           if(lib && !lib.verifyEvent(ev)) return;
-          const dTag = Array.isArray(ev.tags) ? ev.tags.find(t => Array.isArray(t) && t[0] === 'd' && t[1] === 'goonervs-me') : null;
-          if(!dTag) return;
-          if(!ev.content){ Nostr.players.delete(ev.pubkey); renderFriends(); renderPlayers(); return; }
-          if(ev.content.length > 400) return;
-          const data = JSON.parse(ev.content);
-          if(!data) return;
-          const prev = Nostr.players.get(ev.pubkey);
-          if(!prev || ev.created_at >= prev.ts){
-            const rid = typeof data.roomId === 'string' && /^gvs[\w-]{6,40}$/.test(data.roomId) ? data.roomId : '';
-            Nostr.players.set(ev.pubkey, {
-              pk: ev.pubkey,
-              name: clean(data.name) || 'player',
-              roomId: rid,
-              ts: ev.created_at
-            });
-            renderFriends(); renderPlayers();
+          const tags = Array.isArray(ev.tags) ? ev.tags : [];
+          const tTag = (tags.find(t => Array.isArray(t) && t[0] === 't') || [])[1];
+          const dTag = (tags.find(t => Array.isArray(t) && t[0] === 'd') || [])[1];
+
+          if(tTag === PLAYER_TAG && dTag === 'goonervs-me'){
+            if(!ev.content){ Nostr.players.delete(ev.pubkey); renderFriends(); renderPlayers(); return; }
+            const data = JSON.parse(ev.content);
+            const prev = Nostr.players.get(ev.pubkey);
+            if(!prev || ev.created_at >= prev.ts){
+              const rid = typeof data.roomId === 'string' && /^gvs[\w-]{6,40}$/.test(data.roomId) ? data.roomId : '';
+              Nostr.players.set(ev.pubkey, {pk:ev.pubkey, name:clean(data.name)||'player', roomId:rid, ts:ev.created_at});
+              renderFriends(); renderPlayers();
+            }
+          } else if(tTag === FREQ_TAG && ev.pubkey !== Nostr.pk){
+            if(!ev.content){ Nostr.incoming.delete(ev.pubkey); renderRequests(); return; }
+            const data = JSON.parse(ev.content);
+            if(data && data.status === 'pending'){
+              const prev = Nostr.incoming.get(ev.pubkey);
+              if(!prev || ev.created_at >= prev.ts){
+                Nostr.incoming.set(ev.pubkey, {pk:ev.pubkey, name:clean(data.name)||'player', ts:ev.created_at});
+                renderRequests();
+              }
+            }
+          } else if(tTag === FRIEND_ACK_TAG && ev.pubkey !== Nostr.pk){
+            if(ev.content){
+              const data = JSON.parse(ev.content);
+              if(data && data.status === 'accepted'){
+                const sent = loadSent().filter(x => x !== ev.pubkey);
+                saveSent(sent);
+                addFriendLocal(ev.pubkey, data.name || 'player');
+              }
+            }
           }
         }catch(_){}
       };
@@ -1398,7 +1521,7 @@ function showTab(tab){
 $('tabPlay').onclick = () => showTab('play');
 $('tabPub').onclick = () => showTab('pub');
 $('tabRec').onclick = () => showTab('rec');
-showTab('play'); renderRec(); renderFriends();
+showTab('play'); renderRec(); renderRequests(); renderFriends();
 roomUI(false); syncChat();
 if(hashRoom()) rmsg('You were invited to a room. Enter a nickname, then tap Join room.');
 })();
