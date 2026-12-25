@@ -55,11 +55,10 @@ input:disabled{opacity:.45}
 #stage{order:1}
 #result{order:2}
 #vidCard{order:3}
-#roomCard{order:4}
-#chatCard{order:5}
-#meterCard{order:6}
-#setCard{order:7}
-#camInfo{order:8}
+#chatCard{order:4}
+#meterCard{order:5}
+#setCard{order:6}
+#camInfo{order:7}
 @media (min-width:960px){
   .layout{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:20px;align-items:start}
   .col{display:flex;flex-direction:column;gap:16px;min-width:0}
@@ -94,36 +93,20 @@ body.out #arc{stroke:var(--out)}
 /* result */
 #result{text-align:center;gap:6px}
 #result b{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-size:1.8rem;font-weight:500}
-
-/* room */
-#roomMsg{min-height:1.2em}
-#board{display:grid;gap:8px}
-#board > div{border-radius:4px!important;border:1px solid var(--line)}
-#winner:empty,#scoreTxt:empty{display:none}
 #beat.locked{opacity:.4}
-.res{border:1px solid var(--line);border-radius:6px;overflow:hidden;background:var(--bg)}
-.res-h{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line);font-size:.72rem;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
-.res-r{position:relative;display:grid;grid-template-columns:26px 1fr auto;align-items:center;gap:10px;padding:12px;border-bottom:1px solid var(--line)}
-.res-r:last-child{border-bottom:0}
-.res-r .bar{position:absolute;left:0;bottom:0;height:2px;background:var(--line)}
-.res-r.first{background:rgba(201,185,143,.08)}
-.res-r.first .bar{background:var(--accent)}
-.res-r .rk{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-size:.85rem;color:var(--muted)}
-.res-r.first .rk{color:var(--accent)}
-.res-r .nm{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.res-r .tm{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-variant-numeric:tabular-nums;font-size:.95rem}
-.tag{font-size:.62rem;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);border:1px solid var(--accent);border-radius:3px;padding:1px 5px;margin-left:8px;font-weight:600;vertical-align:middle}
 
-/* public directory */
+/* public & friends */
 .pub-item{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px;border:1px solid var(--line);border-radius:6px;background:var(--bg)}
 .pub-meta{display:grid;gap:2px;min-width:0}
 .pub-name{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.pub-id{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-size:.75rem;color:var(--muted)}
+.pub-id{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-size:.75rem;color:var(--muted);word-break:break-all}
 .pub-actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 .subhead{font-size:.7rem;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-top:6px}
+.id-box{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-size:.82rem;background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:9px 10px;user-select:all;word-break:break-all}
 
 /* chat */
-#chatLog{height:180px;overflow:auto;display:grid;gap:4px;align-content:start;font-size:.95rem;border:1px solid var(--line);border-radius:4px;padding:10px;background:var(--bg)}
+#chatLog{height:180px;overflow:auto;display:grid;gap:6px;align-content:start;font-size:.95rem;border:1px solid var(--line);border-radius:4px;padding:10px;background:var(--bg)}
+.chat-msg{line-height:1.35}
 
 /* video */
 #vid{width:100%;background:#000;border-radius:4px;max-height:60vh}
@@ -149,8 +132,7 @@ body:not(.tab-pub) .pub{display:none}
 body.tab-pub .layout{display:flex;flex-direction:column}
 body.tab-pub .layout .panel:not(.pub){display:none}
 #recCard{order:6}
-#pubPlayersCard{order:1}
-#pubCard{order:2}
+#pubCard{order:1}
 </style>
 </head>
 <body>
@@ -176,38 +158,40 @@ body.tab-pub .layout .panel:not(.pub){display:none}
   <div class="layout">
     <div class="col">
 
-      <section class="panel pub" id="pubPlayersCard">
-        <div class="head"><h2>Players &amp; friends (Nostr)</h2><span class="muted" id="mePubStatus">Hidden</span></div>
-        <p class="muted">Share your nickname publicly so others can send friend requests. Incoming requests can be accepted or declined; direct P2P rooms can still fail on strict mobile NATs without a TURN server.</p>
+      <section class="panel pub" id="pubCard">
+        <div class="head"><h2>Public &amp; friends (Nostr)</h2><span class="muted" id="mePubStatus">Hidden</span></div>
+        <label class="field">Nickname (not your real name)
+          <input id="myName" maxlength="16" placeholder="nickname"></label>
+        <div class="field">Your unique ID (auto-generated on Public)
+          <div class="row">
+            <div class="id-box" id="myUniqueId" style="flex:1">Not generated yet</div>
+            <button class="btn ghost" id="copyMyId">Copy ID</button>
+          </div>
+        </div>
         <div class="row">
-          <button class="btn" id="mePubAdd">Add me to public</button>
-          <button class="btn ghost" id="mePubRemove">Remove me</button>
+          <button class="btn" id="mePubAdd">Show me online</button>
+          <button class="btn ghost" id="mePubRemove">Hide me</button>
           <button class="btn ghost" id="mePubRefresh">Refresh</button>
         </div>
+        <div class="row">
+          <input id="searchIdIn" maxlength="80" placeholder="Search by unique ID (gvs-xxxxxxxx or 64-hex)">
+          <button class="btn ghost" id="searchIdBtn">Add by ID</button>
+        </div>
         <p class="muted" id="mePubMsg"></p>
+
         <div class="subhead">Incoming friend requests</div>
         <div id="requestsList" class="stack"></div>
-        <div class="subhead">Your friends</div>
-        <div id="friendsList" class="stack"></div>
-        <div class="subhead">Public players online</div>
-        <div id="playersList" class="stack"></div>
-      </section>
 
-      <section class="panel pub" id="pubCard">
-        <div class="head"><h2>Public rooms (Nostr)</h2><span class="muted" id="pubStatus">Idle</span></div>
-        <p class="muted">People who list their room here appear publicly via Nostr relays. Only the session that created a listing can update or remove it. No personal data or camera frames are sent.</p>
-        <div class="row">
-          <button class="btn" id="pubAdd">Add my room</button>
-          <button class="btn ghost" id="pubRemove">Remove my room</button>
-          <button class="btn ghost" id="pubRefresh">Refresh</button>
-        </div>
-        <p class="muted" id="pubMsg"></p>
-        <div id="pubList" class="stack"></div>
+        <div class="subhead">Friends (click to chat)</div>
+        <div id="friendsList" class="stack"></div>
+
+        <div class="subhead">Online right now</div>
+        <div id="onlineList" class="stack"></div>
       </section>
 
       <section class="panel" id="vidCard">
         <div class="head"><h2>Watch together</h2></div>
-        <p class="muted">Paste a link: a video file (.mp4 or .webm), YouTube, Vimeo, or another page that allows embedding. Video files stay in sync for everyone. Embedded players start for everyone when the session starts.</p>
+        <p class="muted">Paste a link: a video file (.mp4 or .webm), YouTube, Vimeo, or another page that allows embedding.</p>
         <div class="row">
           <input id="vidUrl" placeholder="https://...">
           <button class="btn ghost" id="vidLoad">Load</button>
@@ -229,7 +213,6 @@ body.tab-pub .layout .panel:not(.pub){display:none}
         <details id="settings">
           <summary>Settings</summary>
           <div class="set">
-            <p class="muted">In a room, the host's timing settings apply to everyone. Movement threshold stays per device.</p>
             <label class="chk"><input type="checkbox" id="usecam" checked> Use camera for movement</label>
             <label>Tap needed every <output id="o_hb">20</output> seconds
               <input type="range" id="hb" min="10" max="60" value="20"></label>
@@ -245,7 +228,7 @@ body.tab-pub .layout .panel:not(.pub){display:none}
         </details>
       </section>
 
-     <section class="panel rec" id="recCard">
+      <section class="panel rec" id="recCard">
         <div class="head"><h2>Personal records</h2></div>
         <div id="recList" class="stack"></div>
         <button class="btn ghost" id="recClear">Clear records</button>
@@ -253,8 +236,8 @@ body.tab-pub .layout .panel:not(.pub){display:none}
 
       <section class="panel" id="camInfo">
         <details>
-          <summary>How the camera is used</summary>
-          <p class="muted" style="margin-top:10px">The camera only measures how much the picture changes between frames. Each frame is shrunk to a tiny grayscale image, compared with the last one, then thrown away. Nothing is recorded, saved, or sent anywhere. In a room, only your nickname, status, movement number, timer, chat messages, and video links you post are shared with the other players. Video and embed links load directly in each player's browser, so the site hosting them can see that player's connection. The page's Content-Security-Policy, visible in the page source, limits the page's own data connections to the room service and Nostr relays. Embedded players run in a sandboxed frame and never receive camera data.</p>
+          <summary>How the camera &amp; chat work</summary>
+          <p class="muted" style="margin-top:10px">Camera frames stay strictly on your device. Friend presence, friend requests, and friend chats are signed with your browser's Nostr key and sent over public Nostr relays. Only the recipient's pubkey is tagged on direct messages, though relay operators can still see relay metadata.</p>
         </details>
       </section>
 
@@ -274,7 +257,6 @@ body.tab-pub .layout .panel:not(.pub){display:none}
         </button>
         <button class="btn" id="startBtn">Start session</button>
         <button class="btn ghost" id="outBtn" tabindex="-1" hidden>Tap out</button>
-        <div class="row" id="sabRow" style="width:100%" hidden><select id="sabSel" aria-label="Sabotage target"></select><button class="btn ghost" id="sabBtn">Sabotage</button></div>
       </section>
 
       <section id="result" class="panel" hidden>
@@ -283,34 +265,11 @@ body.tab-pub .layout .panel:not(.pub){display:none}
         <div class="muted" id="resWhy"></div>
       </section>
 
-      <section class="panel" id="roomCard">
-        <div class="head"><h2>Room</h2><span class="muted" id="roomInfo">Not in a room</span></div>
-        <label class="field">Nickname (not your real name)
-          <input id="myName" maxlength="16" placeholder="nickname"></label>
-        <div class="stack">
-          <button class="btn" id="makeRoom">Create room</button>
-          <button class="btn" id="joinRoom" hidden>Join room</button>
-          <input id="roomLink" readonly hidden>
-          <button class="btn ghost" id="copyLink" hidden>Copy invite link</button>
-          <button class="btn ghost" id="leaveRoom" hidden>Leave room</button>
-        </div>
-        <p class="muted" id="roomMsg"></p>
-        <p id="readyCount" class="muted" hidden></p>
-        <div id="board"></div>
-        <div id="winner"></div>
-        <div id="scoreTxt"></div>
-        <div id="kickRow" class="row" hidden>
-          <select id="kickSel"></select>
-          <button class="btn ghost" id="kickBtn">Remove</button>
-        </div>
-      </section>
-
       <section class="panel" id="chatCard">
-        <div class="head"><h2>Chat</h2></div>
+        <div class="head"><h2>Friend chat</h2><span class="muted" id="chatPeer">Select a friend</span></div>
         <div id="chatLog"></div>
-        <p class="muted" id="chatNote" hidden>Chat is locked while a round is running. It opens again when the round is over.</p>
         <form id="chatForm" class="row">
-          <input id="chatIn" maxlength="200" placeholder="Message" autocomplete="off">
+          <input id="chatIn" maxlength="200" placeholder="Message your selected friend..." autocomplete="off">
           <button class="btn ghost" id="chatSend">Send</button>
         </form>
       </section>
@@ -323,7 +282,6 @@ body.tab-pub .layout .panel:not(.pub){display:none}
   <p class="muted" style="text-align:center;padding:12px">© 2026 mr-maguman. All rights reserved.</p>
 </main>
 
-<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/nostr-tools@2.10.4/lib/nostr.bundle.min.js"></script>
 <script>
 (function(){
@@ -342,11 +300,11 @@ const cfg = () => ({hb:+$('hb').value, drop:+$('drop').value, grace:+$('grace').
 });
 $('mark').style.left = $('thr').value + '%';
 
-// age gate
 $('yes').onclick = () => { $('gate').hidden = true; $('app').hidden = false; };
 $('no').onclick = () => { $('sorry').hidden = false; };
 
 const fmt = ms => { const s = Math.floor(ms/1000), m = Math.floor(s/60); return String(m).padStart(2,'0')+':'+String(s%60).padStart(2,'0'); };
+const clean = s => String(s||'').replace(/[^\w .\-]/g,'').trim().slice(0,16);
 
 function sample(){
   const v = $('cam');
@@ -364,7 +322,6 @@ function sample(){
   S.prev = g;
   return lvl;
 }
-
 function setState(st, why){
   S.state = st;
   document.body.classList.toggle('warn', st==='WARN');
@@ -372,7 +329,7 @@ function setState(st, why){
   $('stateLabel').textContent = st==='IN' ? 'You are in' : st==='WARN' ? 'Warning' : 'Out';
   $('why').textContent = why || '';
 }
-
+function hbNow(c, now){ return Math.max(5, c.hb - Math.floor((now - S.startAt)/60000)*c.shrink); }
 const TAPWIN = 5000;
 function tapOpen(now){
   const hbMs = hbNow(cfg(), now)*1000;
@@ -386,9 +343,7 @@ function beat(){
   S.lastBeat = now;
   if(S.state === 'WARN'){ S.lastActive = now; setState('IN', 'Back in. Keep going.'); }
 }
-
 function warn(why){ S.warnAt = performance.now(); setState('WARN', why + ' Tap now.'); }
-
 function finish(why){
   if(S.phase !== 'running') return;
   S.phase = 'ended'; S.endAt = performance.now();
@@ -398,16 +353,14 @@ function finish(why){
   $('resTime').textContent = fmt(S.endAt - S.startAt);
   $('resWhy').textContent = why + (addRecord(S.endAt - S.startAt) ? ' New personal record!' : '');
   $('result').hidden = false;
-  syncStart();
-  $('outBtn').hidden = true; $('sabRow').hidden = true;
+  $('startBtn').hidden = false; $('startBtn').textContent = 'Play again';
+  $('outBtn').hidden = true;
   $('beatText').textContent = 'Session over';
   $('beat').classList.remove('locked');
   $('arc').style.strokeDashoffset = CIRC;
   setSettingsDisabled(false);
   $('clock').textContent = fmt(S.endAt - S.startAt);
-  syncChat();
 }
-
 function tick(){
   const now = performance.now(), c = cfg();
   const lvl = sample();
@@ -417,8 +370,7 @@ function tick(){
     $('lvlTxt').textContent = Math.round(S.level) + '%';
   } else $('lvlTxt').textContent = 'camera off';
   S.hist.push(S.cam ? S.level : 0); if(S.hist.length > 150) S.hist.shift();
-
- let frac; const hbMs = hbNow(c, now)*1000;
+  let frac; const hbMs = hbNow(c, now)*1000;
   if(S.state === 'IN'){
     if(now - S.lastBeat > hbMs) warn('Tap missed.');
     else if(S.cam && now - S.lastActive > c.drop*1000) warn('No movement.');
@@ -442,7 +394,6 @@ function tick(){
   $('fill').style.width = S.level + '%';
   draw();
 }
-
 function draw(){
   const cn = $('spark'), g = cn.getContext('2d'), w = cn.width, h = cn.height;
   g.clearRect(0,0,w,h);
@@ -452,52 +403,13 @@ function draw(){
   S.hist.forEach((v,i) => { const x = i/149*w, y = h - Math.min(100,v)/100*(h-4) - 2; i ? g.lineTo(x,y) : g.moveTo(x,y); });
   g.stroke();
 }
-
 async function startCamera(){
   try{
     S.stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:'user', width:{ideal:320}, height:{ideal:240}}, audio:false});
     $('cam').srcObject = S.stream; await $('cam').play();
-    S.cam = true;
-  }catch(e){
-    S.cam = false; S.stream = null; S.err = e && e.name;
-    return false;
-  }
-  return true;
+    S.cam = true; return true;
+  }catch(e){ S.cam = false; S.stream = null; return false; }
 }
-function camError(){
-  if(!navigator.mediaDevices) return 'The camera needs a secure (https) page.';
-  const n = S.err;
-  if(n==='NotAllowedError') return 'Camera is blocked. Tap the lock icon next to the address bar, set Camera to Allow, then reload. Also check that your browser has camera permission in your phone settings.';
-  if(n==='NotFoundError') return 'No camera found on this device.';
-  if(n==='NotReadableError') return 'Another app is using the camera. Close it and try again.';
-  return 'Could not start the camera' + (n ? ' (' + n + ')' : '') + '.';
-}
-function meter(){
-  const lvl = sample();
-  if(lvl !== null) S.level = S.level*0.6 + lvl*0.4;
-  S.hist.push(S.level); if(S.hist.length > 150) S.hist.shift();
-  $('lvlTxt').textContent = Math.round(S.level) + '%';
-  $('fill').style.width = S.level + '%';
-  draw();
-}
-function stopTest(){
-  if(!S.testTimer) return;
-  clearInterval(S.testTimer); S.testTimer = null;
-  stopCamera(); S.cam = false; S.level = 0;
-  $('lvlTxt').textContent = 'camera off'; $('fill').style.width = '0';
-  $('testBtn').textContent = 'Test camera'; $('camMsg').textContent = '';
-}
-async function testCam(){
-  if(S.phase === 'running') return;
-  if(S.testTimer){ stopTest(); return; }
-  const ok = await startCamera();
-  if(!ok){ $('camMsg').textContent = camError(); return; }
-  S.hist = []; S.level = 0; S.prev = null;
-  $('testBtn').textContent = 'Stop test';
-  $('camMsg').textContent = 'Camera is on. Wave your hand and watch the bar move.';
-  S.testTimer = setInterval(meter, 100);
-}
-$('testBtn').onclick = testCam;
 function stopCamera(){
   if(S.stream) S.stream.getTracks().forEach(t => t.stop());
   S.stream = null; S.prev = null; $('cam').srcObject = null;
@@ -505,443 +417,68 @@ function stopCamera(){
 async function getWake(){ try{ S.wake = await navigator.wakeLock.request('screen'); }catch(e){} }
 function releaseWake(){ try{ S.wake && S.wake.release(); }catch(e){} S.wake = null; }
 function setSettingsDisabled(v){ $('testBtn').disabled = v; document.querySelectorAll('#settings input').forEach(i => i.disabled = v); if(v) $('settings').open = false; }
-
-async function prepCam(){
-  stopTest();
-  if($('usecam').checked && !S.stream){
-    const ok = await startCamera();
-    $('camMsg').textContent = ok ? '' : camError();
-  }
-}
-function begin(){
+async function begin(){
   $('result').hidden = true; $('startBtn').hidden = true;
-  stopTest(); S.ready = false;
-  S.cam = !!S.stream;
-  const camNote = (S.cam || !$('usecam').checked) ? '' : ' Camera unavailable, using taps only.';
-  S.hist = []; S.level = 0; S.prev = null;
+  if($('usecam').checked && !S.stream) await startCamera();
+  S.cam = !!S.stream; S.hist = []; S.level = 0; S.prev = null;
   const now = performance.now();
-  S.startAt = now; S.lastBeat = now; S.lastActive = now; S.phase = 'running'; S.sabUntil = 0; S.sabReady = now + 30000;
-  setState('IN', 'Keep moving and keep tapping.' + camNote);
-  $('beatText').textContent = 'Tap or press any key';
-  $('outBtn').hidden = false;
-  setSettingsDisabled(true);
-  if(document.activeElement) document.activeElement.blur();
-  getWake(); syncChat(); playShared();
-  clearInterval(S.timer); S.timer = setInterval(tick, 100);
+  S.startAt = now; S.lastBeat = now; S.lastActive = now; S.phase = 'running';
+  setState('IN', 'Keep moving and keep tapping.');
+  $('outBtn').hidden = false; setSettingsDisabled(true);
+  getWake(); clearInterval(S.timer); S.timer = setInterval(tick, 100);
 }
-
-$('startBtn').onclick = onStart;
+$('startBtn').onclick = begin;
 $('beat').addEventListener('pointerdown', e => { e.preventDefault(); beat(); });
 $('outBtn').onclick = () => finish('You tapped out.');
-
+$('testBtn').onclick = async () => {
+  if(S.phase === 'running') return;
+  if(S.testTimer){ clearInterval(S.testTimer); S.testTimer = null; stopCamera(); S.cam = false; $('lvlTxt').textContent='camera off'; $('testBtn').textContent='Test camera'; return; }
+  if(!await startCamera()){ $('camMsg').textContent = 'Camera unavailable.'; return; }
+  $('testBtn').textContent = 'Stop test';
+  S.testTimer = setInterval(() => { const l = sample(); if(l!==null) S.level = S.level*0.6 + l*0.4; $('lvlTxt').textContent = Math.round(S.level)+'%'; $('fill').style.width = S.level+'%'; draw(); }, 100);
+};
 addEventListener('keydown', e => {
-  if(S.phase !== 'running') return;
-  if(e.target.matches('input,select,textarea')) return;
+  if(S.phase !== 'running' || e.target.matches('input,select,textarea')) return;
   e.preventDefault(); beat();
 });
-addEventListener('keyup', e => { if(S.phase === 'running' && e.key === ' ') e.preventDefault(); });
 
-document.addEventListener('visibilitychange', () => { if(!document.hidden && S.phase==='running') getWake(); });
-addEventListener('pagehide', () => { stopCamera(); releaseWake(); });
-
-/* ===== ROOMS ===== */
-const MAX = 4, OKS = ['IDLE','IN','WARN','OUT'];
-const PEER_CFG = {
-  config: {
-    iceServers: [
-      { urls: 'stun:stun.l.google.com:19302' },
-      { urls: 'stun:stun1.l.google.com:19302' }
-    ]
-  }
-};
-const R = {peer:null, host:false, in:false, hostConn:null, conns:new Map(), roster:new Map(), myId:null, timer:null, counting:false, cd:null, cdI:null, vurl:'', ksig:'', vkind:'', live:false, goneT:new Map(), joinT:null};
-const clean = s => String(s||'').replace(/[^\w .\-]/g,'').trim().slice(0,16);
-const san = (p,id) => ({id:id, name:clean(p.name)||'player', s:OKS.includes(p.s)?p.s:'IDLE', lvl:Math.max(0,Math.min(100,+p.lvl||0)), ms:Math.max(0,+p.ms||0), rd:!!p.rd, gone:!!p.gone});
-const rmsg = t => { $('roomMsg').textContent = t; };
-const hashRoom = () => { const m = location.hash.match(/^#room=([\w-]{6,40})$/); return m ? m[1] : null; };
-function mine(){
-  const now = performance.now();
-  const s = S.phase==='running' ? S.state : S.phase==='ended' ? 'OUT' : 'IDLE';
-  const ms = S.phase==='running' ? now-S.startAt : S.phase==='ended' ? S.endAt-S.startAt : 0;
-  return {id:R.myId||'me', name:clean($('myName').value)||'player', s:s, lvl:Math.round(S.cam?S.level:0), ms:Math.round(ms), rd:!!S.ready};
+const REC_KEY = 'goonervs_records';
+const emptyRec = () => ({best:0, count:0, total:0, wins:0, last:[]});
+function loadRec(){ try{ const r = JSON.parse(localStorage.getItem(REC_KEY)); if(r) return r; }catch(e){} return emptyRec(); }
+function addRecord(ms){
+  const r = loadRec(), nb = ms > r.best;
+  if(nb) r.best = ms; r.count++; r.total += ms; r.last.unshift({ms:Math.round(ms), t:Date.now()}); r.last = r.last.slice(0,10);
+  try{ localStorage.setItem(REC_KEY, JSON.stringify(r)); }catch(e){} renderRec(); return nb;
 }
-function roomUI(inRoom){
-  R.in = inRoom; syncStart();
-  if(!inRoom) $('kickRow').hidden = true;
-  $('makeRoom').hidden = inRoom;
-  $('joinRoom').hidden = inRoom || !hashRoom();
-  $('leaveRoom').hidden = !inRoom;
-  const showL = inRoom && R.host;
-  $('roomLink').hidden = !showL; $('copyLink').hidden = !showL;
-  $('roomInfo').textContent = inRoom ? (R.host ? 'You are the host' : 'In a room') : 'Not in a room';
-}
-function renderBoard(list){
-  const b = $('board'); b.textContent = '';
-  list.forEach(p => {
-    const row = document.createElement('div');
-    row.style.cssText = 'display:grid;grid-template-columns:1fr auto;gap:6px 10px;align-items:center;background:var(--bg);border-radius:12px;padding:10px';
-    const n = document.createElement('b'); n.textContent = p.name + (p.id===R.myId ? ' (you)' : '');
-    const st = document.createElement('span');
-    const rdy = p.rd && (p.s==='IDLE' || p.s==='OUT');
-    st.textContent = p.gone ? 'Disconnected' : rdy ? 'Ready' : p.s==='IDLE' ? 'Not ready' : p.s==='IN' ? 'In' : p.s==='WARN' ? 'Warning' : 'Out';
-    st.style.color = (rdy || p.s==='IN') ? 'var(--in)' : p.s==='WARN' ? 'var(--warn)' : p.s==='OUT' ? 'var(--out)' : 'var(--muted)';
-    const bar = document.createElement('div'); bar.style.cssText = 'height:8px;border-radius:6px;background:var(--line);overflow:hidden';
-    const f = document.createElement('div'); f.style.cssText = 'height:100%;background:var(--in);width:' + p.lvl + '%';
-    bar.appendChild(f);
-    const t = document.createElement('span'); t.className = 'muted'; t.textContent = fmt(p.ms);
-    row.append(n, st, bar, t); b.appendChild(row);
-  });
-  const started = list.filter(p => p.s!=='IDLE'), active = list.filter(p => p.s==='IN' || p.s==='WARN');
-  R.live = active.length > 0; syncChat();
-  if(R.wasLive && !R.live && started.length >= 2) scoreRound(started);
-  R.wasLive = R.live; R.last = list; updSab(list);
-  const pl = list.filter(p => !p.gone), nr = pl.filter(p => p.rd && (p.s==='IDLE' || p.s==='OUT')).length, rc = $('readyCount');
-  rc.hidden = false;
-  rc.textContent = R.live ? 'Round in progress' : nr + ' of ' + pl.length + ' players have clicked start' + (pl.length < 2 ? ' (need at least 2)' : '');
-  renderWinner(started, active);
-}
-function resRow(rank, name, right, first, pct, tag){
-  const r = document.createElement('div'); r.className = 'res-r' + (first ? ' first' : '');
-  const rk = document.createElement('span'); rk.className = 'rk'; rk.textContent = rank;
-  const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = name;
-  if(tag){ const t = document.createElement('span'); t.className = 'tag'; t.textContent = tag; nm.appendChild(t); }
-  const tm = document.createElement('span'); tm.className = 'tm'; tm.textContent = right;
-  r.append(rk, nm, tm);
-  if(pct !== undefined){ const b = document.createElement('div'); b.className = 'bar'; b.style.width = pct + '%'; r.appendChild(b); }
-  return r;
-}
-function resCard(title, side){
-  const c = document.createElement('div'); c.className = 'res';
-  const h = document.createElement('div'); h.className = 'res-h';
-  const a = document.createElement('span'); a.textContent = title;
-  const b = document.createElement('span'); b.textContent = side || '';
-  h.append(a, b); c.appendChild(h);
-  return c;
-}
-function renderWinner(started, active){
-  const box = $('winner'); box.textContent = '';
-  if(started.length < 2 || active.length > 1) return;
-  if(active.length === 1){
-    const c = resCard('Round in progress', 'Last standing');
-    c.appendChild(resRow('•', active[0].name, fmt(active[0].ms), true, undefined, 'Still in'));
-    box.appendChild(c); return;
-  }
-  const sorted = started.slice().sort((a,b) => b.ms - a.ms), top = sorted[0].ms || 1;
-  const c = resCard('Round over', sorted.length + ' players');
-  sorted.forEach((p,i) => c.appendChild(resRow(String(i+1), p.name, fmt(p.ms), i === 0, Math.round(p.ms/top*100), i === 0 ? 'Winner' : '')));
-  box.appendChild(c);
-}
-function renderScore(){
-  const box = $('scoreTxt'); box.textContent = '';
-  const rows = Object.values(R.score || {}).sort((a,b) => b.wins - a.wins || b.best - a.best);
-  if(!rows.length) return;
-  const c = resCard('Scoreboard', 'Wins · Best');
-  rows.forEach((e,i) => c.appendChild(resRow(String(i+1), e.name, e.wins + ' · ' + fmt(e.best), i === 0 && e.wins > 0)));
-  box.appendChild(c);
-}
-function leave(keep){
-  clearTimeout(R.joinT); R.joinT = null;
-  if(Nostr.listed) removePublicRoom(true);
-  clearInterval(R.timer); R.timer = null;
-  try{ R.conns.forEach(c => c.close()); }catch(e){}
-  try{ R.peer && R.peer.destroy(); }catch(e){}
-  R.peer = null; R.conns.clear(); R.roster.clear(); R.host = false; R.myId = null;
-  clearTimeout(R.cd); clearInterval(R.cdI); R.counting = false; R.hostConn = null; R.ksig = '';
-  if(S.ready){ S.ready = false; if(S.phase !== 'running'){ stopCamera(); S.cam = false; } }
-  hideCount();
-  R.goneT.forEach(t => clearTimeout(t)); R.goneT.clear(); R.live = false; syncChat(); $('readyCount').hidden = true;
-  roomUI(false); $('board').textContent = ''; $('winner').textContent = ''; R.score = {}; R.wasLive = false; $('scoreTxt').textContent = '';
-  if(!keep) rmsg('');
-}
-function hostRoom(){
-  if(typeof Peer === 'undefined'){ rmsg('Could not load the room library.'); return; }
-  leave();
-  const id = 'gvs' + Array.from(crypto.getRandomValues(new Uint8Array(12)), b => (b%36).toString(36)).join('');
-  R.host = true; R.myId = id; rmsg('Creating room...');
-  const peer = R.peer = new Peer(id, PEER_CFG);
-  peer.on('open', () => {
-    $('roomLink').value = location.origin + location.pathname + '#room=' + id;
-    roomUI(true); rmsg('Room ready. Send the link to up to 3 friends.');
-    if(Nostr.meListed) publishPlayerPresence(true);
-    R.timer = setInterval(() => {
-      const list = [mine()].concat(Array.from(R.roster.values()));
-      renderBoard(list); syncKick(list);
-      relay({t:'roster', list:list});
-      const ok = readyAll(list.filter(p => !p.gone));
-      if(ok && !R.counting) startCount(); else if(!ok && R.counting) abortCount();
-    }, 500);
-  });
-  peer.on('connection', conn => {
-    if(R.conns.size >= MAX-1 && !R.conns.has(conn.peer)){ conn.on('open', () => { conn.send({t:'full'}); setTimeout(() => conn.close(), 400); }); return; }
-    R.conns.set(conn.peer, conn);
-    conn.on('open', () => { if(R.vurl){ const v = $('vid'); conn.send({t:'vid', a:'load', url:R.vurl, time:v.currentTime, playing:!v.paused}); } });
-    conn.on('data', d => {
-      if(!d) return;
-      if(d.t==='st'){ const gt = R.goneT.get(conn.peer); if(gt){ clearTimeout(gt); R.goneT.delete(conn.peer); } R.roster.set(conn.peer, san(d, conn.peer)); }
-      else if(d.t==='vid' && vok(d)){ vapply(d); relay(vclean(d), conn.peer); }
-      else if(d.t==='chat'){ const q = R.roster.get(conn.peer); const m = {t:'chat', name:(q && q.name) || 'player', text:String(d.text || '').slice(0, 200)}; addChat(m); relay(m, conn.peer); }
-    });
-    conn.on('data', d => { if(d && d.t === 'sab') sabRoute(d, conn.peer); });
-    const drop = () => {
-      if(R.conns.get(conn.peer) !== conn) return;
-      R.conns.delete(conn.peer);
-      const p = R.roster.get(conn.peer); if(!p) return;
-      if(p.s === 'IN' || p.s === 'WARN'){
-        R.goneT.set(conn.peer, setTimeout(() => { R.goneT.delete(conn.peer); const q = R.roster.get(conn.peer); if(q){ q.s = 'OUT'; q.gone = true; q.rd = false; q.lvl = 0; } }, 10000));
-      } else R.roster.delete(conn.peer);
-    };
-    conn.on('close', drop); conn.on('error', drop);
-  });
-  peer.on('error', e => { rmsg('Room error: ' + (e.type || 'unknown')); });
-  peer.on('disconnected', () => { rmsg('Reconnecting the room...'); try{ peer.reconnect(); }catch(e){} });
-}
-const LIM = {hb:[10,60], drop:[5,60], grace:[3,15], shrink:[0,5]};
-function roomCfg(){ const c = cfg(); return {hb:c.hb, drop:c.drop, grace:c.grace, shrink:c.shrink}; }
-function applyCfg(c){
-  if(!c || typeof c !== 'object') return;
-  for(const k in LIM){
-    const v = +c[k];
-    if(isFinite(v)){ const e = $(k); e.value = Math.max(LIM[k][0], Math.min(LIM[k][1], Math.round(v))); $('o_'+k).textContent = e.value; }
-  }
-}
-function joinRoom(hostId){
-  if(!/^gvs[\w-]{6,40}$/.test(String(hostId||''))){ rmsg('Invalid room ID.'); return; }
-  if(typeof Peer === 'undefined'){ rmsg('Could not load the room library.'); return; }
-  leave(); rmsg('Joining...');
-  const peer = R.peer = new Peer(PEER_CFG);
-  let tries = 0, over = false, opened = false, pend = false;
-  const dead = () => over || R.peer !== peer || peer.destroyed;
-  const armJoinTimeout = () => {
-    clearTimeout(R.joinT);
-    R.joinT = setTimeout(() => {
-      if(dead() || opened) return;
-      over = true;
-      rmsg('Timed out connecting to host (host offline or strict NAT/firewall blocking P2P).');
-      leave(true);
-    }, 10000);
-  };
-  armJoinTimeout();
-  const retry = () => {
-    if(dead() || pend) return;
-    if(!opened || tries >= 5){ rmsg('The host left the room.'); leave(true); return; }
-    tries++; pend = true; rmsg('Connection lost. Reconnecting (' + tries + ')...');
-    setTimeout(() => {
-      pend = false; if(dead()) return;
-      try{ if(peer.disconnected) peer.reconnect(); attach(peer.connect(hostId, {reliable:true})); }catch(e){ retry(); }
-    }, 2000);
-  };
-  const attach = conn => {
-    R.hostConn = conn;
-    conn.on('data', d => { if(d && d.t === 'sab') sabHit(d); });
-    conn.on('open', () => {
-      clearTimeout(R.joinT); R.joinT = null;
-      opened = true; tries = 0; roomUI(true); rmsg('Connected.');
-      clearInterval(R.timer);
-      R.timer = setInterval(() => { if(conn.open) conn.send(Object.assign({t:'st'}, mine())); }, 500);
-    });
-    conn.on('data', d => {
-      if(!d) return;
-      if(d.t==='roster' && Array.isArray(d.list)) renderBoard(d.list.slice(0, MAX).map(p => san(p, String(p.id))));
-      else if(d.t==='full'){ over = true; rmsg('This room is full (4 players).'); leave(true); }
-      else if(d.t==='kick'){ over = true; rmsg('You were removed from the room.'); leave(true); }
-      else if(d.t==='vid' && vok(d)) vapply(d);
-      else if(d.t==='chat') addChat(d);
-      else if(d.t==='count') showCount();
-      else if(d.t==='abort') hideCount();
-      else if(d.t==='go'){ clearInterval(R.cdI); applyCfg(d.cfg); if(S.ready) begin(); }
-    });
-    conn.on('error', () => { if(!opened){ clearTimeout(R.joinT); over = true; rmsg('Could not connect to room.'); leave(true); } });
-    conn.on('close', () => { if(conn !== R.hostConn) return; retry(); });
-  };
-  peer.on('open', id => { R.myId = id; attach(peer.connect(hostId, {reliable:true})); });
-  peer.on('error', e => {
-    if(opened && e.type==='peer-unavailable'){ retry(); return; }
-    clearTimeout(R.joinT); R.joinT = null;
-    over = true;
-    rmsg(e.type==='peer-unavailable' ? 'Room not found or host is offline.' : 'Connection error: ' + (e.type || 'unknown'));
-    leave(true);
+function renderRec(){
+  const r = loadRec(), box = $('recList'); box.textContent = '';
+  [['Best time', r.best?fmt(r.best):'--:--'], ['Sessions', String(r.count)], ['Average', r.count?fmt(r.total/r.count):'--:--']].forEach(([a,b]) => {
+    const d = document.createElement('div'); d.className='row'; d.style.justifyContent='space-between';
+    d.innerHTML = ''; const x = document.createElement('span'); x.className='muted'; x.textContent=a; const y=document.createElement('b'); y.textContent=b;
+    d.append(x,y); box.appendChild(d);
   });
 }
-$('makeRoom').onclick = hostRoom;
-$('joinRoom').onclick = () => { const h = hashRoom(); if(h) joinRoom(h); };
-$('leaveRoom').onclick = () => leave();
-$('roomLink').onclick = e => e.target.select();
-$('copyLink').onclick = async () => {
-  try{ await navigator.clipboard.writeText($('roomLink').value); rmsg('Link copied.'); }
-  catch(e){ $('roomLink').select(); rmsg('Press and hold the link to copy it.'); }
-};
-addEventListener('hashchange', () => roomUI(!!R.peer));
-addEventListener('pagehide', () => leave());
-document.addEventListener('visibilitychange', () => { if(!document.hidden && R.peer && R.peer.disconnected){ try{ R.peer.reconnect(); }catch(e){} } });
+$('recClear').onclick = () => { try{ localStorage.removeItem(REC_KEY); }catch(e){} renderRec(); };
 
-/* ===== READY-UP AND SYNCED START ===== */
-function relay(m, except){ R.conns.forEach((c, id) => { if(c.open && id !== except) c.send(m); }); }
-function net(m){ if(R.host) relay(m); else if(R.hostConn && R.hostConn.open) R.hostConn.send(m); }
-const readyAll = list => list.length >= 2 && list.every(p => p.rd) && list.every(p => p.s !== 'IN' && p.s !== 'WARN');
-function showCount(){
-  let n = 3; clearInterval(R.cdI);
-  const f = () => { $('stateLabel').textContent = 'Get ready'; $('why').textContent = 'Starting in ' + Math.max(n,1) + '...'; n--; if(n < 0) clearInterval(R.cdI); };
-  f(); R.cdI = setInterval(f, 1000);
-}
-function hideCount(){
-  clearInterval(R.cdI);
-  if(S.phase === 'running') return;
-  if(S.phase === 'idle') $('stateLabel').textContent = 'Ready';
-  $('why').textContent = S.ready ? 'Waiting for the others...' : 'Tap the button when you are ready.';
-}
-function startCount(){
-  R.counting = true; relay({t:'count'}); showCount();
-  R.cd = setTimeout(() => {
-    const list = [mine()].concat(Array.from(R.roster.values()));
-    if(readyAll(list.filter(p => !p.gone))){
-      R.roster.forEach((p, id) => { if(p.gone) R.roster.delete(id); });
-      R.counting = false; relay({t:'go', cfg:roomCfg()}); clearInterval(R.cdI); begin();
-    } else abortCount();
-  }, 3000);
-}
-function abortCount(){ clearTimeout(R.cd); R.counting = false; relay({t:'abort'}); hideCount(); }
-function syncStart(){
-  if(S.phase === 'running') return;
-  const b = $('startBtn'); b.hidden = false;
-  if(!R.in){ b.textContent = S.phase === 'ended' ? 'Play again' : 'Start session'; return; }
-  b.textContent = S.ready ? 'Not ready' : (S.phase === 'ended' ? 'Ready for another round' : 'I am ready');
-}
-async function onStart(){
-  if(S.phase === 'running') return;
-  if(!R.in){ await prepCam(); begin(); return; }
-  if(S.ready){ S.ready = false; stopCamera(); S.cam = false; hideCount(); syncStart(); return; }
-  await prepCam(); S.ready = true;
-  $('why').textContent = 'Waiting for the others...'; syncStart();
-}
-
-/* ===== KICK ===== */
-function syncKick(list){
-  const others = list.filter(p => p.id !== R.myId), sig = others.map(p => p.id + p.name).join('|');
-  if(sig === R.ksig) return; R.ksig = sig;
-  const s = $('kickSel'); s.textContent = '';
-  others.forEach(p => { const o = document.createElement('option'); o.value = p.id; o.textContent = p.name; s.appendChild(o); });
-  $('kickRow').hidden = others.length === 0;
-}
-$('kickBtn').onclick = () => {
-  const id = $('kickSel').value, c = R.conns.get(id); if(!c){ R.roster.delete(id); return; }
-  try{ c.send({t:'kick'}); }catch(e){}
-  setTimeout(() => { try{ c.close(); }catch(e){} }, 300);
-  R.conns.delete(id); R.roster.delete(id);
-};
-
-/* ===== CHAT ===== */
-const chatLocked = () => S.phase === 'running' || R.live;
-function syncChat(){
-  const l = chatLocked();
-  $('chatIn').disabled = l; $('chatSend').disabled = l; $('chatNote').hidden = !l;
-}
-function addChat(m){
-  if(chatLocked()) return;
-  const l = $('chatLog'), d = document.createElement('div'), b = document.createElement('b');
-  b.textContent = clean(m.name) + ': '; d.append(b, String(m.text || '').slice(0, 200));
-  l.appendChild(d); while(l.children.length > 100) l.removeChild(l.firstChild); l.scrollTop = l.scrollHeight;
-}
-let lastChat = 0;
-$('chatForm').onsubmit = e => {
-  e.preventDefault();
-  const t = $('chatIn').value.trim(), now = Date.now();
-  if(chatLocked() || !t || now - lastChat < 800) return;
-  lastChat = now; $('chatIn').value = '';
-  const m = {t:'chat', name:clean($('myName').value) || 'player', text:t.slice(0, 200)};
-  addChat(m); net(m);
-};
-
-/* ===== SHARED VIDEO ===== */
-let vlock = false;
-const vidEl = $('vid');
-const okUrl = u => { try{ return typeof u === 'string' && u.length < 500 && new URL(u).protocol === 'https:'; }catch(e){ return false; } };
-const vok = d => ['load','play','pause','seek'].includes(d.a) && (d.a !== 'load' || okUrl(d.url)) && (d.time === undefined || (typeof d.time === 'number' && isFinite(d.time)));
-const vclean = d => { const o = {t:'vid', a:d.a}; if(d.a === 'load') o.url = d.url; if(typeof d.time === 'number' && isFinite(d.time)) o.time = d.time; if(d.playing) o.playing = true; return o; };
-const vidFrame = $('vidFrame');
-const isFile = u => { try{ return /\.(mp4|webm|ogv|m4v|mov)$/i.test(new URL(u).pathname); }catch(e){ return false; } };
-function embedOf(u){
-  try{
-    const x = new URL(u), h = x.hostname.replace(/^www\./, '');
-    let id = null;
-    if(h === 'youtu.be') id = x.pathname.slice(1);
-    else if(h === 'youtube.com' || h === 'm.youtube.com') id = x.searchParams.get('v') || (x.pathname.match(/^\/(?:embed|shorts|live)\/([\w-]{6,20})/) || [])[1];
-    if(id && /^[\w-]{6,20}$/.test(id)) return {kind:'yt', src:'https://www.youtube.com/embed/' + id + '?enablejsapi=1&playsinline=1&rel=0'};
-    if(h === 'vimeo.com'){ const m = x.pathname.match(/^\/(\d+)/); if(m) return {kind:'vimeo', src:'https://player.vimeo.com/video/' + m[1]}; }
-    if(h === 'player.vimeo.com') return {kind:'vimeo', src:u};
-    return {kind:'frame', src:u};
-  }catch(e){ return null; }
-}
-function setVideo(url){
-  $('vidMsg').textContent = '';
-  if(isFile(url)){
-    R.vurl = url; R.vkind = 'file';
-    vidFrame.hidden = true; vidFrame.removeAttribute('src');
-    vidEl.src = url; vidEl.hidden = false;
-    return true;
-  }
-  const e = embedOf(url);
-  if(!e){ $('vidMsg').textContent = 'That link could not be embedded.'; return false; }
-  R.vurl = url; R.vkind = e.kind;
-  vidEl.pause(); vidEl.hidden = true; vidEl.removeAttribute('src'); vidEl.load();
-  vidFrame.src = e.src; vidFrame.hidden = false;
-  if(e.kind === 'frame') $('vidMsg').textContent = 'If the player stays blank, that site does not allow embedding. Try a YouTube, Vimeo or direct file link.';
-  return true;
-}
-function vpost(msg, origin){ try{ vidFrame.contentWindow.postMessage(msg, origin); }catch(e){} }
-function playShared(){
-  if(!R.vurl) return;
-  if(R.vkind === 'file'){
-    vlock = true; setTimeout(() => { vlock = false; }, 1200);
-    vidEl.currentTime = 0;
-    vidEl.play().catch(() => { $('vidMsg').textContent = 'Tap play on the video to start it.'; });
-  } else if(R.vkind === 'yt'){
-    const o = 'https://www.youtube.com';
-    vpost(JSON.stringify({event:'command', func:'seekTo', args:[0, true]}), o);
-    vpost(JSON.stringify({event:'command', func:'playVideo', args:[]}), o);
-  } else if(R.vkind === 'vimeo'){
-    const o = 'https://player.vimeo.com';
-    vpost(JSON.stringify({method:'setCurrentTime', value:0}), o);
-    vpost(JSON.stringify({method:'play'}), o);
-  }
-}
-function vapply(m){
-  vlock = true; setTimeout(() => { vlock = false; }, 1200);
-  if(m.a === 'load'){
-    setVideo(m.url);
-    if(m.time > 0) vidEl.addEventListener('loadedmetadata', () => { vidEl.currentTime = m.time; if(m.playing) vidEl.play().catch(() => {}); }, {once:true});
-    return;
-  }
-  if(R.vkind !== 'file') return;
-  if(typeof m.time === 'number' && Math.abs(vidEl.currentTime - m.time) > 1) vidEl.currentTime = m.time;
-  if(m.a === 'play') vidEl.play().catch(() => { $('vidMsg').textContent = 'Tap play on the video to join.'; });
-  if(m.a === 'pause') vidEl.pause();
-}
-$('vidLoad').onclick = () => {
-  const u = $('vidUrl').value.trim();
-  if(!okUrl(u)){ $('vidMsg').textContent = 'Paste a full https:// link.'; return; }
-  vlock = true; setTimeout(() => { vlock = false; }, 1200);
-  if(!setVideo(u)) return; net({t:'vid', a:'load', url:u});
-};
-vidEl.addEventListener('play', () => { if(!vlock) net({t:'vid', a:'play', time:vidEl.currentTime}); });
-vidEl.addEventListener('pause', () => { if(!vlock) net({t:'vid', a:'pause', time:vidEl.currentTime}); });
-vidEl.addEventListener('seeked', () => { if(!vlock) net({t:'vid', a:'seek', time:vidEl.currentTime}); });
-vidEl.addEventListener('error', () => { $('vidMsg').textContent = 'This link could not be played. Use a direct video file link that allows playback.'; });
-
-/* ===== NOSTR PUBLIC DIRECTORY (ROOMS + FRIEND REQUESTS + FRIENDS) ===== */
+/* ===== NOSTR: UNIQUE ID, ONLINE LIST, FRIEND REQUESTS & FRIEND CHAT ===== */
 const RELAYS = ['wss://relay.damus.io', 'wss://nos.lol', 'wss://relay.primal.net'];
-const PUB_TAG = 'goonervs-public-v1';
-const PLAYER_TAG = 'goonervs-players-v1';
-const FREQ_TAG = 'goonervs-freq-v1';
-const FRIEND_ACK_TAG = 'goonervs-friends-v1';
+const TAG_ONLINE = 'goonervs-online-v2';
+const TAG_REQ = 'goonervs-freq-v2';
+const TAG_ACK = 'goonervs-fack-v2';
+const TAG_DM = 'goonervs-dm-v2';
 const KEY_SK = 'goonervs_nostr_sk';
-const KEY_FRIENDS = 'goonervs_friends';
-const KEY_SENT = 'goonervs_sent_reqs';
+const KEY_UID = 'goonervs_uid';
+const KEY_FRIENDS = 'goonervs_friends_v2';
+const KEY_SENT = 'goonervs_sent_v2';
 
-const Nostr = {
-  sk: null, pk: null,
-  listed: false, hb: null, rooms: new Map(),
-  meListed: false, meHb: null, players: new Map(),
-  incoming: new Map(),
+const N = {
+  sk: null, pk: null, uid: '',
+  online: false, hb: null,
+  users: new Map(),      // pk -> {pk, uid, name, ts}
+  incoming: new Map(),   // pk -> {pk, uid, name, ts}
+  threads: new Map(),    // pk -> [{fromMe, name, text, ts}]
+  activeFriend: null,
+  seenIds: new Set(),
   sockets: []
 };
 
@@ -949,280 +486,267 @@ const toHex = u8 => Array.from(u8, b => b.toString(16).padStart(2,'0')).join('')
 const fromHex = h => {
   if(typeof h !== 'string' || !/^[0-9a-f]{64}$/.test(h)) return null;
   const u = new Uint8Array(32);
-  for(let i=0;i<32;i++) u[i] = parseInt(h.slice(i*2, i*2+2), 16);
+  for(let i=0;i<32;i++) u[i] = parseInt(h.slice(i*2,i*2+2),16);
   return u;
 };
-const shortPk = pk => typeof pk === 'string' && pk.length >= 12 ? pk.slice(0,6) + '...' + pk.slice(-4) : '';
+const lib = () => (window.NostrTools && window.NostrTools.finalizeEvent) ? window.NostrTools : null;
 
-function nostrLib(){
-  const g = window.NostrTools || window.nostrTools || null;
-  if(!g || !g.generateSecretKey || !g.getPublicKey || !g.finalizeEvent || !g.verifyEvent) return null;
-  return g;
-}
-function ensureKeys(){
-  const lib = nostrLib();
-  if(!lib) return null;
-  if(!Nostr.sk){
-    try{
-      const saved = localStorage.getItem(KEY_SK);
-      const u = fromHex(saved);
-      if(u){ Nostr.sk = u; Nostr.pk = lib.getPublicKey(u); }
-    }catch(e){}
+function ensureIdentity(){
+  const t = lib();
+  if(!t) return null;
+  if(!N.sk){
+    try{ const u = fromHex(localStorage.getItem(KEY_SK)); if(u){ N.sk = u; N.pk = t.getPublicKey(u); } }catch(_){}
   }
-  if(!Nostr.sk){
-    Nostr.sk = lib.generateSecretKey();
-    Nostr.pk = lib.getPublicKey(Nostr.sk);
-    try{ localStorage.setItem(KEY_SK, toHex(Nostr.sk)); }catch(e){}
+  if(!N.sk){
+    N.sk = t.generateSecretKey();
+    N.pk = t.getPublicKey(N.sk);
+    try{ localStorage.setItem(KEY_SK, toHex(N.sk)); }catch(_){}
   }
-  return lib;
+  if(!N.uid){
+    try{ N.uid = localStorage.getItem(KEY_UID) || ''; }catch(_){}
+  }
+  if(!/^gvs-[a-z0-9]{8}$/.test(N.uid)){
+    N.uid = 'gvs-' + Array.from(crypto.getRandomValues(new Uint8Array(6)), b => (b%36).toString(36)).join('').slice(0,8);
+    try{ localStorage.setItem(KEY_UID, N.uid); }catch(_){}
+  }
+  $('myUniqueId').textContent = N.uid;
+  return t;
 }
-function loadFriends(){
-  try{
-    const raw = JSON.parse(localStorage.getItem(KEY_FRIENDS));
-    if(!Array.isArray(raw)) return [];
-    return raw.filter(f => f && /^[0-9a-f]{64}$/.test(f.pk))
-      .slice(0, 100)
-      .map(f => ({pk: f.pk, name: clean(f.name) || 'player'}));
-  }catch(e){ return []; }
-}
-function saveFriends(list){
-  try{ localStorage.setItem(KEY_FRIENDS, JSON.stringify(list.slice(0, 100))); }catch(e){}
-}
-function loadSent(){
-  try{
-    const raw = JSON.parse(localStorage.getItem(KEY_SENT));
-    return Array.isArray(raw) ? raw.filter(x => typeof x === 'string' && /^[0-9a-f]{64}$/.test(x)) : [];
-  }catch(e){ return []; }
-}
-function saveSent(list){
-  try{ localStorage.setItem(KEY_SENT, JSON.stringify(list.slice(0, 100))); }catch(e){}
-}
-function addFriendLocal(pk, name){
-  if(!/^[0-9a-f]{64}$/.test(pk) || (Nostr.pk && pk === Nostr.pk)) return;
+
+const loadFriends = () => {
+  try{ const r = JSON.parse(localStorage.getItem(KEY_FRIENDS)); return Array.isArray(r) ? r.filter(f => f && /^[0-9a-f]{64}$/.test(f.pk)) : []; }catch(_){ return []; }
+};
+const saveFriends = list => { try{ localStorage.setItem(KEY_FRIENDS, JSON.stringify(list.slice(0,100))); }catch(_){} };
+const loadSent = () => {
+  try{ const r = JSON.parse(localStorage.getItem(KEY_SENT)); return Array.isArray(r) ? r.filter(x => /^[0-9a-f]{64}$/.test(x)) : []; }catch(_){ return []; }
+};
+const saveSent = list => { try{ localStorage.setItem(KEY_SENT, JSON.stringify(list.slice(0,100))); }catch(_){} };
+
+function addFriend(pk, name, uid){
+  if(!/^[0-9a-f]{64}$/.test(pk) || pk === N.pk) return;
   const list = loadFriends();
   if(!list.some(f => f.pk === pk)){
-    list.push({pk, name: clean(name) || 'player'});
+    list.push({pk, name:clean(name)||'player', uid:uid||''});
     saveFriends(list);
   }
-  renderRequests(); renderFriends(); renderPlayers();
+  if(!N.activeFriend) selectFriend(pk);
+  renderAllLists();
 }
-function removeFriendLocal(pk){
-  const list = loadFriends().filter(f => f.pk !== pk);
-  saveFriends(list);
-  renderRequests(); renderFriends(); renderPlayers();
+function removeFriend(pk){
+  saveFriends(loadFriends().filter(f => f.pk !== pk));
+  if(N.activeFriend === pk){ N.activeFriend = null; $('chatPeer').textContent = 'Select a friend'; $('chatLog').textContent = ''; }
+  renderAllLists();
 }
-function sendRelays(payload){
-  const raw = JSON.stringify(payload);
+function selectFriend(pk){
+  N.activeFriend = pk;
+  const f = loadFriends().find(x => x.pk === pk);
+  const live = N.users.get(pk);
+  $('chatPeer').textContent = (live && live.name) || (f && f.name) || pk.slice(0,8);
+  renderThread();
+  renderAllLists();
+}
+
+function sendRelays(msg){
+  const raw = JSON.stringify(msg);
   RELAYS.forEach(url => {
     try{
       const ws = new WebSocket(url);
-      ws.onopen = () => { ws.send(raw); setTimeout(() => { try{ ws.close(); }catch(e){} }, 1400); };
+      ws.onopen = () => { ws.send(raw); setTimeout(() => { try{ ws.close(); }catch(_){} }, 1500); };
       ws.onerror = () => {};
-    }catch(e){}
+    }catch(_){}
   });
 }
 
-/* --- Friend requests + mutual confirmation --- */
-function sendFriendRequest(targetPk, targetName){
-  const lib = ensureKeys();
-  if(!lib || !/^[0-9a-f]{64}$/.test(targetPk) || targetPk === Nostr.pk) return;
-  const ev = lib.finalizeEvent({
+function publishOnline(open){
+  const t = ensureIdentity(); if(!t) return;
+  const ev = t.finalizeEvent({
     kind: 30078,
     created_at: Math.floor(Date.now()/1000),
-    tags: [['d', 'freq-' + Nostr.pk + '-' + targetPk], ['t', FREQ_TAG], ['p', targetPk]],
-    content: JSON.stringify({status: 'pending', name: clean($('myName').value) || 'player'})
-  }, Nostr.sk);
+    tags: [['d', 'goonervs-presence'], ['t', TAG_ONLINE]],
+    content: open ? JSON.stringify({uid: N.uid, name: clean($('myName').value) || 'player'}) : ''
+  }, N.sk);
   sendRelays(['EVENT', ev]);
-  const sent = loadSent();
-  if(!sent.includes(targetPk)){ sent.push(targetPk); saveSent(sent); }
-  $('mePubMsg').textContent = 'Friend request sent to ' + (clean(targetName) || shortPk(targetPk)) + '.';
-  renderPlayers();
 }
-function publishFriendAck(targetPk, accepted){
-  const lib = ensureKeys();
-  if(!lib || !/^[0-9a-f]{64}$/.test(targetPk)) return;
-  const ev = lib.finalizeEvent({
+function showMeOnline(){
+  ensureIdentity();
+  N.online = true;
+  $('mePubStatus').textContent = 'Online';
+  $('mePubMsg').textContent = 'Your ID is live on relays.';
+  publishOnline(true);
+  clearInterval(N.hb);
+  N.hb = setInterval(() => { if(N.online) publishOnline(true); }, 25000);
+  setTimeout(syncNostr, 700);
+}
+function hideMe(){
+  clearInterval(N.hb); N.hb = null;
+  const was = N.online; N.online = false;
+  $('mePubStatus').textContent = 'Hidden';
+  if(was) publishOnline(false);
+  $('mePubMsg').textContent = 'Hidden from online list.';
+  setTimeout(syncNostr, 500);
+}
+
+function sendFriendReq(targetPk, targetName, targetUid){
+  const t = ensureIdentity(); if(!t || !/^[0-9a-f]{64}$/.test(targetPk) || targetPk === N.pk) return;
+  const ev = t.finalizeEvent({
     kind: 30078,
     created_at: Math.floor(Date.now()/1000),
-    tags: [['d', 'fack-' + Nostr.pk + '-' + targetPk], ['t', FRIEND_ACK_TAG], ['p', targetPk]],
-    content: accepted ? JSON.stringify({status: 'accepted', name: clean($('myName').value) || 'player'}) : ''
-  }, Nostr.sk);
+    tags: [['d', 'req-' + N.pk + '-' + targetPk], ['t', TAG_REQ], ['p', targetPk]],
+    content: JSON.stringify({uid: N.uid, name: clean($('myName').value) || 'player'})
+  }, N.sk);
   sendRelays(['EVENT', ev]);
+  const sent = loadSent(); if(!sent.includes(targetPk)){ sent.push(targetPk); saveSent(sent); }
+  $('mePubMsg').textContent = 'Request sent to ' + (clean(targetName) || targetUid || targetPk.slice(0,8)) + '.';
+  renderAllLists();
 }
-function acceptRequest(fromPk, name){
-  addFriendLocal(fromPk, name);
-  publishFriendAck(fromPk, true);
-  Nostr.incoming.delete(fromPk);
-  $('mePubMsg').textContent = 'Accepted friend request from ' + (clean(name) || shortPk(fromPk)) + '.';
-  renderRequests();
+function acceptReq(fromPk, name, uid){
+  const t = ensureIdentity(); if(!t) return;
+  addFriend(fromPk, name, uid);
+  const ev = t.finalizeEvent({
+    kind: 30078,
+    created_at: Math.floor(Date.now()/1000),
+    tags: [['d', 'ack-' + N.pk + '-' + fromPk], ['t', TAG_ACK], ['p', fromPk]],
+    content: JSON.stringify({uid: N.uid, name: clean($('myName').value) || 'player'})
+  }, N.sk);
+  sendRelays(['EVENT', ev]);
+  N.incoming.delete(fromPk);
+  selectFriend(fromPk);
 }
-function declineRequest(fromPk){
-  publishFriendAck(fromPk, false);
-  Nostr.incoming.delete(fromPk);
-  $('mePubMsg').textContent = 'Declined friend request.';
-  renderRequests();
+function declineReq(fromPk){
+  N.incoming.delete(fromPk);
+  renderAllLists();
 }
-function renderRequests(){
-  const box = $('requestsList'); box.textContent = '';
-  const friendSet = new Set(loadFriends().map(f => f.pk));
-  const items = Array.from(Nostr.incoming.values()).filter(r => !friendSet.has(r.pk));
-  if(!items.length){
-    const p = document.createElement('p'); p.className = 'muted';
-    p.textContent = 'No pending requests.';
-    box.appendChild(p); return;
+
+function pushMsg(peerPk, msg){
+  const arr = N.threads.get(peerPk) || [];
+  arr.push(msg);
+  if(arr.length > 100) arr.shift();
+  N.threads.set(peerPk, arr);
+  if(N.activeFriend === peerPk) renderThread();
+}
+function renderThread(){
+  const log = $('chatLog'); log.textContent = '';
+  if(!N.activeFriend){
+    const p = document.createElement('p'); p.className = 'muted'; p.textContent = 'Open Public → Friends and pick a friend to chat.';
+    log.appendChild(p); return;
   }
-  items.forEach(r => {
+  const arr = N.threads.get(N.activeFriend) || [];
+  if(!arr.length){
+    const p = document.createElement('p'); p.className = 'muted'; p.textContent = 'No messages yet.';
+    log.appendChild(p); return;
+  }
+  arr.forEach(m => {
+    const d = document.createElement('div'); d.className = 'chat-msg';
+    const b = document.createElement('b'); b.textContent = (m.fromMe ? 'You' : m.name) + ': ';
+    d.append(b, m.text);
+    log.appendChild(d);
+  });
+  log.scrollTop = log.scrollHeight;
+}
+$('chatForm').onsubmit = e => {
+  e.preventDefault();
+  const txt = $('chatIn').value.trim();
+  if(!txt || !N.activeFriend) return;
+  const t = ensureIdentity(); if(!t) return;
+  const ev = t.finalizeEvent({
+    kind: 30078,
+    created_at: Math.floor(Date.now()/1000),
+    tags: [['t', TAG_DM], ['p', N.activeFriend]],
+    content: JSON.stringify({name: clean($('myName').value) || 'player', text: txt.slice(0, 200)})
+  }, N.sk);
+  sendRelays(['EVENT', ev]);
+  N.seenIds.add(ev.id);
+  pushMsg(N.activeFriend, {fromMe:true, name:'You', text:txt.slice(0,200), ts:ev.created_at});
+  $('chatIn').value = '';
+};
+
+function renderAllLists(){
+  const nowSec = Math.floor(Date.now()/1000);
+  const friends = loadFriends();
+  const friendSet = new Set(friends.map(f => f.pk));
+  const sentSet = new Set(loadSent());
+
+  // Incoming requests
+  const reqBox = $('requestsList'); reqBox.textContent = '';
+  const reqs = Array.from(N.incoming.values()).filter(r => !friendSet.has(r.pk));
+  if(!reqs.length){ const p=document.createElement('p'); p.className='muted'; p.textContent='No pending requests.'; reqBox.appendChild(p); }
+  reqs.forEach(r => {
     const row = document.createElement('div'); row.className = 'pub-item';
     const meta = document.createElement('div'); meta.className = 'pub-meta';
     const nm = document.createElement('span'); nm.className = 'pub-name'; nm.textContent = r.name;
-    const sub = document.createElement('span'); sub.className = 'pub-id'; sub.textContent = shortPk(r.pk) + ' · Wants to be friends';
-    meta.append(nm, sub);
+    const id = document.createElement('span'); id.className = 'pub-id'; id.textContent = r.uid || r.pk.slice(0,12);
+    meta.append(nm, id);
     const acts = document.createElement('div'); acts.className = 'pub-actions';
-    const ab = document.createElement('button'); ab.className = 'btn ghost'; ab.style.width = 'auto';
-    ab.textContent = 'Accept'; ab.onclick = () => acceptRequest(r.pk, r.name);
-    const db = document.createElement('button'); db.className = 'btn ghost'; db.style.width = 'auto';
-    db.textContent = 'Decline'; db.onclick = () => declineRequest(r.pk);
-    acts.append(ab, db);
-    row.append(meta, acts);
-    box.appendChild(row);
+    const a = document.createElement('button'); a.className='btn ghost'; a.style.width='auto'; a.textContent='Accept'; a.onclick=()=>acceptReq(r.pk, r.name, r.uid);
+    const d = document.createElement('button'); d.className='btn ghost'; d.style.width='auto'; d.textContent='Decline'; d.onclick=()=>declineReq(r.pk);
+    acts.append(a,d); row.append(meta,acts); reqBox.appendChild(row);
   });
-}
 
-/* --- Individual players --- */
-function publishPlayerPresence(open){
-  const lib = ensureKeys();
-  if(!lib) return null;
-  const payload = open ? JSON.stringify({
-    name: clean($('myName').value) || 'player',
-    roomId: (R.host && R.myId && /^gvs[\w-]{6,40}$/.test(R.myId)) ? R.myId : ''
-  }) : '';
-  return lib.finalizeEvent({
-    kind: 30078,
-    created_at: Math.floor(Date.now()/1000),
-    tags: [['d', 'goonervs-me'], ['t', PLAYER_TAG]],
-    content: payload
-  }, Nostr.sk);
-}
-function addMePublic(){
-  const ev = publishPlayerPresence(true);
-  if(!ev){ $('mePubMsg').textContent = 'Nostr signing library unavailable.'; return; }
-  Nostr.meListed = true;
-  $('mePubStatus').textContent = 'Listed';
-  $('mePubMsg').textContent = 'You are now listed in Public players.';
-  sendRelays(['EVENT', ev]);
-  clearInterval(Nostr.meHb);
-  Nostr.meHb = setInterval(() => {
-    if(!Nostr.meListed) return;
-    const e = publishPlayerPresence(true);
-    if(e) sendRelays(['EVENT', e]);
-  }, 25000);
-  setTimeout(refreshPublicPlayers, 800);
-}
-function removeMePublic(silent){
-  clearInterval(Nostr.meHb); Nostr.meHb = null;
-  const was = Nostr.meListed;
-  Nostr.meListed = false;
-  $('mePubStatus').textContent = 'Hidden';
-  if(was){
-    const ev = publishPlayerPresence(false);
-    if(ev) sendRelays(['EVENT', ev]);
-  }
-  if(!silent) $('mePubMsg').textContent = 'Removed you from the public player list.';
-  setTimeout(refreshPublicPlayers, 500);
-}
-function renderFriends(){
-  const box = $('friendsList'); box.textContent = '';
-  const list = loadFriends();
-  if(!list.length){
-    const p = document.createElement('p'); p.className = 'muted';
-    p.textContent = 'No friends added yet.';
-    box.appendChild(p); return;
-  }
-  const nowSec = Math.floor(Date.now()/1000);
-  list.forEach(f => {
-    const live = Nostr.players.get(f.pk);
+  // Friends
+  const fBox = $('friendsList'); fBox.textContent = '';
+  if(!friends.length){ const p=document.createElement('p'); p.className='muted'; p.textContent='No friends added yet.'; fBox.appendChild(p); }
+  friends.forEach(f => {
+    const live = N.users.get(f.pk);
     const online = live && (nowSec - live.ts <= 180);
     const row = document.createElement('div'); row.className = 'pub-item';
     const meta = document.createElement('div'); meta.className = 'pub-meta';
-    const nm = document.createElement('span'); nm.className = 'pub-name'; nm.textContent = online ? live.name : f.name;
-    const sub = document.createElement('span'); sub.className = 'pub-id';
-    sub.textContent = shortPk(f.pk) + ' · ' + (online ? (live.roomId ? 'In a room' : 'Online') : 'Offline');
-    meta.append(nm, sub);
+    const nm = document.createElement('span'); nm.className = 'pub-name'; nm.textContent = (live?live.name:f.name) + (N.activeFriend===f.pk?' · chatting':'');
+    const id = document.createElement('span'); id.className = 'pub-id'; id.textContent = (f.uid||f.pk.slice(0,12)) + ' · ' + (online?'Online':'Offline');
+    meta.append(nm,id);
     const acts = document.createElement('div'); acts.className = 'pub-actions';
-    if(online && live.roomId && live.roomId !== R.myId){
-      const jb = document.createElement('button'); jb.className = 'btn ghost'; jb.style.width = 'auto';
-      jb.textContent = 'Join room'; jb.onclick = () => { showTab('play'); joinRoom(live.roomId); };
-      acts.appendChild(jb);
-    }
-    const rb = document.createElement('button'); rb.className = 'btn ghost'; rb.style.width = 'auto';
-    rb.textContent = 'Remove'; rb.onclick = () => removeFriendLocal(f.pk);
-    acts.appendChild(rb);
-    row.append(meta, acts);
-    box.appendChild(row);
+    const c = document.createElement('button'); c.className='btn ghost'; c.style.width='auto'; c.textContent='Chat'; c.onclick=()=>{ selectFriend(f.pk); showTab('play'); };
+    const r = document.createElement('button'); r.className='btn ghost'; r.style.width='auto'; r.textContent='Remove'; r.onclick=()=>removeFriend(f.pk);
+    acts.append(c,r); row.append(meta,acts); fBox.appendChild(row);
   });
-}
-function renderPlayers(){
-  const box = $('playersList'); box.textContent = '';
-  const nowSec = Math.floor(Date.now()/1000);
-  const friendSet = new Set(loadFriends().map(f => f.pk));
-  const sentSet = new Set(loadSent());
-  const items = Array.from(Nostr.players.values())
-    .filter(p => nowSec - p.ts <= 180)
-    .sort((a,b) => b.ts - a.ts)
-    .slice(0, 40);
-  if(!items.length){
-    const p = document.createElement('p'); p.className = 'muted';
-    p.textContent = 'No public players found right now.';
-    box.appendChild(p); return;
-  }
-  items.forEach(p => {
-    const isMe = Nostr.pk && p.pk === Nostr.pk;
-    const isFriend = friendSet.has(p.pk);
-    const isPending = sentSet.has(p.pk) && !isFriend;
+
+  // Online right now
+  const oBox = $('onlineList'); oBox.textContent = '';
+  const onlineUsers = Array.from(N.users.values()).filter(u => nowSec - u.ts <= 180).sort((a,b)=>b.ts-a.ts);
+  if(!onlineUsers.length){ const p=document.createElement('p'); p.className='muted'; p.textContent='Nobody else is showing online right now.'; oBox.appendChild(p); }
+  onlineUsers.forEach(u => {
+    const isMe = u.pk === N.pk;
+    const isFriend = friendSet.has(u.pk);
+    const isSent = sentSet.has(u.pk) && !isFriend;
     const row = document.createElement('div'); row.className = 'pub-item';
     const meta = document.createElement('div'); meta.className = 'pub-meta';
-    const nm = document.createElement('span'); nm.className = 'pub-name'; nm.textContent = p.name + (isMe ? ' (you)' : '');
-    const sub = document.createElement('span'); sub.className = 'pub-id';
-    sub.textContent = shortPk(p.pk) + (p.roomId ? ' · Hosting room' : ' · Online');
-    meta.append(nm, sub);
+    const nm = document.createElement('span'); nm.className = 'pub-name'; nm.textContent = u.name + (isMe?' (you)':'');
+    const id = document.createElement('span'); id.className = 'pub-id'; id.textContent = u.uid || u.pk.slice(0,12);
+    meta.append(nm,id);
     const acts = document.createElement('div'); acts.className = 'pub-actions';
     if(!isMe){
       if(isFriend){
-        const rb = document.createElement('button'); rb.className = 'btn ghost'; rb.style.width = 'auto';
-        rb.textContent = 'Remove friend'; rb.onclick = () => removeFriendLocal(p.pk);
-        acts.appendChild(rb);
+        const c = document.createElement('button'); c.className='btn ghost'; c.style.width='auto'; c.textContent='Chat'; c.onclick=()=>{ selectFriend(u.pk); showTab('play'); };
+        acts.appendChild(c);
       } else {
-        const ab = document.createElement('button'); ab.className = 'btn ghost'; ab.style.width = 'auto';
-        ab.textContent = isPending ? 'Requested' : 'Add friend';
-        ab.onclick = () => sendFriendRequest(p.pk, p.name);
-        acts.appendChild(ab);
-      }
-      if(p.roomId && p.roomId !== R.myId){
-        const jb = document.createElement('button'); jb.className = 'btn ghost'; jb.style.width = 'auto';
-        jb.textContent = 'Join room'; jb.onclick = () => { showTab('play'); joinRoom(p.roomId); };
-        acts.appendChild(jb);
+        const b = document.createElement('button'); b.className='btn ghost'; b.style.width='auto';
+        b.textContent = isSent ? 'Requested' : 'Add friend';
+        b.onclick = () => sendFriendReq(u.pk, u.name, u.uid);
+        acts.appendChild(b);
       }
     }
-    row.append(meta, acts);
-    box.appendChild(row);
+    row.append(meta,acts); oBox.appendChild(row);
   });
 }
-function refreshPublicPlayers(){
-  const lib = ensureKeys();
-  Nostr.players.clear();
-  Nostr.incoming.clear();
-  renderRequests(); renderFriends(); renderPlayers();
-  $('mePubMsg').textContent = 'Checking relays...';
-  const since = Math.floor(Date.now()/1000) - 86400;
-  const subP = 'gvp' + Array.from(crypto.getRandomValues(new Uint8Array(6)), b => (b%36).toString(36)).join('');
-  const subR = 'gvr' + Array.from(crypto.getRandomValues(new Uint8Array(6)), b => (b%36).toString(36)).join('');
+
+function syncNostr(){
+  const t = ensureIdentity();
+  N.sockets.forEach(ws => { try{ ws.close(); }catch(_){} });
+  N.sockets = [];
+  N.users.clear();
+  renderAllLists();
+  const sinceOnline = Math.floor(Date.now()/1000) - 180;
+  const sinceInbox = Math.floor(Date.now()/1000) - 86400;
+  const subO = 'gvo' + Math.random().toString(36).slice(2,8);
+  const subI = 'gvi' + Math.random().toString(36).slice(2,8);
+
   RELAYS.forEach(url => {
     try{
       const ws = new WebSocket(url);
+      N.sockets.push(ws);
       ws.onopen = () => {
-        ws.send(JSON.stringify(['REQ', subP, {kinds:[30078], '#t':[PLAYER_TAG], since: Math.floor(Date.now()/1000)-180, limit:60}]));
-        if(lib && Nostr.pk){
-          ws.send(JSON.stringify(['REQ', subR, {kinds:[30078], '#t':[FREQ_TAG, FRIEND_ACK_TAG], '#p':[Nostr.pk], since, limit:60}]));
+        ws.send(JSON.stringify(['REQ', subO, {kinds:[30078], '#t':[TAG_ONLINE], since:sinceOnline, limit:80}]));
+        if(t && N.pk){
+          ws.send(JSON.stringify(['REQ', subI, {kinds:[30078], '#t':[TAG_REQ, TAG_ACK, TAG_DM], '#p':[N.pk], since:sinceInbox, limit:120}]));
         }
       };
       ws.onmessage = e => {
@@ -1230,300 +754,82 @@ function refreshPublicPlayers(){
           const msg = JSON.parse(e.data);
           if(!Array.isArray(msg) || msg[0] !== 'EVENT' || !msg[2]) return;
           const ev = msg[2];
-          if(ev.kind !== 30078 || typeof ev.pubkey !== 'string' || !/^[0-9a-f]{64}$/.test(ev.pubkey)) return;
-          if(lib && !lib.verifyEvent(ev)) return;
+          if(ev.kind !== 30078 || !/^[0-9a-f]{64}$/.test(ev.pubkey)) return;
+          if(t && !t.verifyEvent(ev)) return;
           const tags = Array.isArray(ev.tags) ? ev.tags : [];
-          const tTag = (tags.find(t => Array.isArray(t) && t[0] === 't') || [])[1];
-          const dTag = (tags.find(t => Array.isArray(t) && t[0] === 'd') || [])[1];
+          const tagT = (tags.find(x => Array.isArray(x) && x[0]==='t') || [])[1];
 
-          if(tTag === PLAYER_TAG && dTag === 'goonervs-me'){
-            if(!ev.content){ Nostr.players.delete(ev.pubkey); renderFriends(); renderPlayers(); return; }
-            const data = JSON.parse(ev.content);
-            const prev = Nostr.players.get(ev.pubkey);
+          if(tagT === TAG_ONLINE){
+            if(!ev.content){ N.users.delete(ev.pubkey); renderAllLists(); return; }
+            const d = JSON.parse(ev.content);
+            const prev = N.users.get(ev.pubkey);
             if(!prev || ev.created_at >= prev.ts){
-              const rid = typeof data.roomId === 'string' && /^gvs[\w-]{6,40}$/.test(data.roomId) ? data.roomId : '';
-              Nostr.players.set(ev.pubkey, {pk:ev.pubkey, name:clean(data.name)||'player', roomId:rid, ts:ev.created_at});
-              renderFriends(); renderPlayers();
+              N.users.set(ev.pubkey, {pk:ev.pubkey, uid:String(d.uid||'').slice(0,20), name:clean(d.name)||'player', ts:ev.created_at});
+              renderAllLists();
             }
-          } else if(tTag === FREQ_TAG && ev.pubkey !== Nostr.pk){
-            if(!ev.content){ Nostr.incoming.delete(ev.pubkey); renderRequests(); return; }
-            const data = JSON.parse(ev.content);
-            if(data && data.status === 'pending'){
-              const prev = Nostr.incoming.get(ev.pubkey);
-              if(!prev || ev.created_at >= prev.ts){
-                Nostr.incoming.set(ev.pubkey, {pk:ev.pubkey, name:clean(data.name)||'player', ts:ev.created_at});
-                renderRequests();
-              }
+          } else if(tagT === TAG_REQ && ev.pubkey !== N.pk && ev.content){
+            const d = JSON.parse(ev.content);
+            const prev = N.incoming.get(ev.pubkey);
+            if(!prev || ev.created_at >= prev.ts){
+              N.incoming.set(ev.pubkey, {pk:ev.pubkey, uid:String(d.uid||'').slice(0,20), name:clean(d.name)||'player', ts:ev.created_at});
+              renderAllLists();
             }
-          } else if(tTag === FRIEND_ACK_TAG && ev.pubkey !== Nostr.pk){
-            if(ev.content){
-              const data = JSON.parse(ev.content);
-              if(data && data.status === 'accepted'){
-                const sent = loadSent().filter(x => x !== ev.pubkey);
-                saveSent(sent);
-                addFriendLocal(ev.pubkey, data.name || 'player');
-              }
+          } else if(tagT === TAG_ACK && ev.pubkey !== N.pk && ev.content){
+            const d = JSON.parse(ev.content);
+            saveSent(loadSent().filter(x => x !== ev.pubkey));
+            addFriend(ev.pubkey, d.name, d.uid);
+          } else if(tagT === TAG_DM && ev.pubkey !== N.pk && ev.content){
+            if(N.seenIds.has(ev.id)) return;
+            N.seenIds.add(ev.id);
+            const d = JSON.parse(ev.content);
+            if(d && typeof d.text === 'string'){
+              pushMsg(ev.pubkey, {fromMe:false, name:clean(d.name)||'friend', text:d.text.slice(0,200), ts:ev.created_at});
             }
           }
         }catch(_){}
       };
       ws.onerror = () => {};
-      setTimeout(() => { try{ ws.close(); }catch(_){} }, 4000);
+      setTimeout(() => { try{ ws.close(); }catch(_){} }, 4500);
     }catch(_){}
   });
-  setTimeout(() => { $('mePubMsg').textContent = ''; }, 1500);
-}
-$('mePubAdd').onclick = addMePublic;
-$('mePubRemove').onclick = () => removeMePublic(false);
-$('mePubRefresh').onclick = refreshPublicPlayers;
-
-/* --- Rooms --- */
-function signRoomEvent(open){
-  const lib = ensureKeys();
-  if(!lib || !R.host || !R.myId) return null;
-  const count = Math.max(1, Math.min(MAX, 1 + R.roster.size));
-  const payload = open ? JSON.stringify({
-    id: R.myId,
-    name: clean($('myName').value) || 'player',
-    count: count,
-    max: MAX,
-    live: !!R.live
-  }) : '';
-  return lib.finalizeEvent({
-    kind: 30078,
-    created_at: Math.floor(Date.now()/1000),
-    tags: [['d', R.myId], ['t', PUB_TAG]],
-    content: payload
-  }, Nostr.sk);
-}
-function addPublicRoom(){
-  if(!R.host || !R.myId){ $('pubMsg').textContent = 'Create a room first, then click Add my room.'; return; }
-  const ev = signRoomEvent(true);
-  if(!ev){ $('pubMsg').textContent = 'Nostr signing library unavailable.'; return; }
-  Nostr.listed = true;
-  $('pubStatus').textContent = 'Listed';
-  $('pubMsg').textContent = 'Publishing your room to Nostr relays...';
-  sendRelays(['EVENT', ev]);
-  clearInterval(Nostr.hb);
-  Nostr.hb = setInterval(() => {
-    if(!R.host || !Nostr.listed) return;
-    const e = signRoomEvent(true);
-    if(e) sendRelays(['EVENT', e]);
-  }, 25000);
-  setTimeout(refreshPublicRooms, 800);
-}
-function removePublicRoom(silent){
-  clearInterval(Nostr.hb); Nostr.hb = null;
-  const was = Nostr.listed;
-  Nostr.listed = false;
-  $('pubStatus').textContent = 'Idle';
-  if(was && R.host && R.myId){
-    const ev = signRoomEvent(false);
-    if(ev) sendRelays(['EVENT', ev]);
-  }
-  if(!silent) $('pubMsg').textContent = 'Removed your room listing.';
-  setTimeout(refreshPublicRooms, 500);
-}
-function renderPublicRooms(){
-  const box = $('pubList'); box.textContent = '';
-  const nowSec = Math.floor(Date.now()/1000);
-  const items = Array.from(Nostr.rooms.values())
-    .filter(r => nowSec - r.ts <= 120)
-    .sort((a,b) => b.ts - a.ts)
-    .slice(0, 20);
-  if(!items.length){
-    const p = document.createElement('p'); p.className = 'muted'; p.textContent = 'No active public rooms found right now.';
-    box.appendChild(p); return;
-  }
-  items.forEach(r => {
-    const row = document.createElement('div'); row.className = 'pub-item';
-    const meta = document.createElement('div'); meta.className = 'pub-meta';
-    const nm = document.createElement('span'); nm.className = 'pub-name';
-    nm.textContent = r.name + (Nostr.pk && r.pubkey === Nostr.pk ? ' (yours)' : '');
-    const sub = document.createElement('span'); sub.className = 'muted';
-    sub.textContent = `${r.count}/${MAX} players · ${r.live ? 'In round' : 'Open'}`;
-    meta.append(nm, sub);
-    const btn = document.createElement('button'); btn.className = 'btn ghost'; btn.style.width = 'auto';
-    btn.textContent = r.id === R.myId ? 'Hosting' : 'Join';
-    btn.disabled = r.id === R.myId || r.count >= MAX;
-    btn.onclick = () => { showTab('play'); joinRoom(r.id); };
-    row.append(meta, btn);
-    box.appendChild(row);
-  });
-}
-function refreshPublicRooms(){
-  const lib = nostrLib();
-  Nostr.sockets.forEach(ws => { try{ ws.close(); }catch(e){} });
-  Nostr.sockets = [];
-  Nostr.rooms.clear();
-  renderPublicRooms();
-  $('pubMsg').textContent = 'Checking relays...';
-  const since = Math.floor(Date.now()/1000) - 120;
-  const sub = 'gvs' + Array.from(crypto.getRandomValues(new Uint8Array(6)), b => (b%36).toString(36)).join('');
-  RELAYS.forEach(url => {
-    try{
-      const ws = new WebSocket(url);
-      Nostr.sockets.push(ws);
-      ws.onopen = () => {
-        ws.send(JSON.stringify(['REQ', sub, {kinds:[30078], '#t':[PUB_TAG], since, limit:40}]));
-      };
-      ws.onmessage = e => {
-        try{
-          const msg = JSON.parse(e.data);
-          if(!Array.isArray(msg) || msg[0] !== 'EVENT' || !msg[2]) return;
-          const ev = msg[2];
-          if(ev.kind !== 30078 || typeof ev.pubkey !== 'string' || !/^[0-9a-f]{64}$/.test(ev.pubkey)) return;
-          if(lib && !lib.verifyEvent(ev)) return;
-          const dTag = Array.isArray(ev.tags) ? ev.tags.find(t => Array.isArray(t) && t[0] === 'd' && typeof t[1] === 'string') : null;
-          if(!dTag || !/^gvs[\w-]{6,40}$/.test(dTag[1])) return;
-          const key = ev.pubkey + ':' + dTag[1];
-          if(!ev.content){ Nostr.rooms.delete(key); renderPublicRooms(); return; }
-          if(ev.content.length > 600) return;
-          const data = JSON.parse(ev.content);
-          if(!data || data.id !== dTag[1]) return;
-          const prev = Nostr.rooms.get(key);
-          if(!prev || ev.created_at >= prev.ts){
-            Nostr.rooms.set(key, {
-              id: dTag[1],
-              pubkey: ev.pubkey,
-              name: clean(data.name) || 'player',
-              count: Math.max(1, Math.min(MAX, Math.round(+data.count || 1))),
-              live: !!data.live,
-              ts: ev.created_at
-            });
-            renderPublicRooms();
-          }
-        }catch(_){}
-      };
-      ws.onerror = () => {};
-      setTimeout(() => { try{ ws.close(); }catch(_){} }, 4000);
-    }catch(_){}
-  });
-  setTimeout(() => { $('pubMsg').textContent = ''; }, 1500);
-}
-$('pubAdd').onclick = addPublicRoom;
-$('pubRemove').onclick = () => removePublicRoom(false);
-$('pubRefresh').onclick = refreshPublicRooms;
-
-/* ===== EXTRAS ===== */
-function hbNow(c, now){
-  let v = Math.max(5, c.hb - Math.floor((now - S.startAt)/60000)*c.shrink);
-  if(now < (S.sabUntil || 0)) v = Math.max(3, v/2);
-  return v;
 }
 
-const sabAt = {};
-function sabHit(m){
-  if(S.phase !== 'running' || S.state === 'OUT') return;
-  S.sabUntil = performance.now() + 10000;
-  $('why').textContent = clean(m.from) + ' sabotaged you! Tap faster!';
-  try{ if(navigator.vibrate) navigator.vibrate(200); }catch(e){}
-}
-function sabRoute(d, from){
-  const to = String(d.to || ''), q = R.roster.get(from);
-  if(!q || (q.s !== 'IN' && q.s !== 'WARN')) return;
-  const t = Date.now();
-  if(sabAt[from] && t - sabAt[from] < 40000) return;
-  sabAt[from] = t;
-  const msg = {t:'sab', to:to, from:q.name};
-  if(to === R.myId) sabHit(msg);
-  else { const c = R.conns.get(to); if(c && c.open) c.send(msg); }
-}
-function updSab(list){
-  const row = $('sabRow'), sel = $('sabSel');
-  const show = S.phase === 'running' && S.state !== 'OUT' && R.in;
-  row.hidden = !show; if(!show) return;
-  const others = list.filter(p => p.id !== R.myId && (p.s === 'IN' || p.s === 'WARN') && !p.gone);
-  const sig = others.map(p => p.id).join('|');
-  if(sel.dataset.sig !== sig){
-    const cur = sel.value; sel.textContent = '';
-    others.forEach(p => { const o = document.createElement('option'); o.value = p.id; o.textContent = p.name; sel.appendChild(o); });
-    if(Array.from(sel.options).some(o => o.value === cur)) sel.value = cur;
-    sel.dataset.sig = sig;
+$('searchIdBtn').onclick = () => {
+  const q = $('searchIdIn').value.trim().toLowerCase();
+  if(!q) return;
+  const match = Array.from(N.users.values()).find(u => u.uid.toLowerCase() === q || u.pk.toLowerCase() === q);
+  if(match){
+    sendFriendReq(match.pk, match.name, match.uid);
+    return;
   }
-  const left = Math.ceil((S.sabReady - performance.now())/1000);
-  $('sabBtn').disabled = others.length === 0 || left > 0;
-  $('sabBtn').textContent = left > 0 ? 'Sabotage (' + left + 's)' : 'Sabotage';
-}
-$('sabBtn').onclick = () => {
-  const to = $('sabSel').value, now = performance.now();
-  if(!to || S.phase !== 'running' || now < S.sabReady) return;
-  S.sabReady = now + 45000;
-  if(R.host){ const c = R.conns.get(to); if(c && c.open) c.send({t:'sab', to:to, from:clean($('myName').value) || 'player'}); }
-  else net({t:'sab', to:to});
-  updSab(R.last || []);
+  if(/^[0-9a-f]{64}$/.test(q)){
+    sendFriendReq(q, q.slice(0,8), '');
+    return;
+  }
+  $('mePubMsg').textContent = 'User not found in online list. Ask them to click Show me online, or paste their 64-hex ID.';
 };
-
-function scoreRound(list){
-  R.score = R.score || {};
-  const top = list.slice().sort((a,b) => b.ms - a.ms);
-  list.forEach(p => {
-    const e = R.score[p.id] || (R.score[p.id] = {name:p.name, wins:0, best:0});
-    e.name = p.name; if(p.ms > e.best) e.best = p.ms;
-  });
-  R.score[top[0].id].wins++;
-  if(top[0].id === R.myId) addWin();
-  renderScore();
-}
-
-const REC_KEY = 'goonervs_records';
-const emptyRec = () => ({best:0, count:0, total:0, wins:0, last:[]});
-function loadRec(){
-  try{
-    const r = JSON.parse(localStorage.getItem(REC_KEY));
-    if(r && typeof r === 'object') return {best:+r.best || 0, count:+r.count || 0, total:+r.total || 0, wins:+r.wins || 0,
-      last:Array.isArray(r.last) ? r.last.slice(0,10).map(x => ({ms:+x.ms || 0, t:+x.t || 0, room:!!x.room})) : []};
-  }catch(e){}
-  return emptyRec();
-}
-function saveRec(r){ try{ localStorage.setItem(REC_KEY, JSON.stringify(r)); }catch(e){} }
-function addRecord(ms){
-  const r = loadRec(), nb = ms > r.best;
-  if(nb) r.best = ms;
-  r.count++; r.total += ms;
-  r.last.unshift({ms:Math.round(ms), t:Date.now(), room:R.in}); r.last = r.last.slice(0,10);
-  saveRec(r); renderRec();
-  return nb;
-}
-function addWin(){ const r = loadRec(); r.wins++; saveRec(r); renderRec(); }
-function renderRec(){
-  const r = loadRec(), box = $('recList'); box.textContent = '';
-  const add = (a, b) => {
-    const d = document.createElement('div'); d.className = 'row'; d.style.justifyContent = 'space-between';
-    const x = document.createElement('span'); x.className = 'muted'; x.textContent = a;
-    const y = document.createElement('b'); y.textContent = b;
-    d.append(x, y); box.appendChild(d);
-  };
-  add('Best time', r.best ? fmt(r.best) : '--:--');
-  add('Sessions', String(r.count));
-  add('Average', r.count ? fmt(r.total / r.count) : '--:--');
-  add('Room wins', String(r.wins));
-  if(r.last.length) add('Recent sessions', '');
-  r.last.forEach(x => add(new Date(x.t).toLocaleDateString() + (x.room ? ' (room)' : ''), fmt(x.ms)));
-}
-let clearArm = 0;
-$('recClear').onclick = () => {
-  const b = $('recClear');
-  if(!clearArm){ clearArm = 1; b.textContent = 'Tap again to clear'; setTimeout(() => { clearArm = 0; b.textContent = 'Clear records'; }, 3000); return; }
-  clearArm = 0; b.textContent = 'Clear records'; saveRec(emptyRec()); renderRec();
+$('copyMyId').onclick = async () => {
+  ensureIdentity();
+  try{ await navigator.clipboard.writeText(N.uid); $('mePubMsg').textContent = 'Unique ID copied.'; }
+  catch(_){ $('mePubMsg').textContent = 'Select and copy your ID above.'; }
 };
+$('mePubAdd').onclick = showMeOnline;
+$('mePubRemove').onclick = hideMe;
+$('mePubRefresh').onclick = syncNostr;
 
 function showTab(tab){
-  const isRec = tab === 'rec';
-  const isPub = tab === 'pub';
+  const isRec = tab === 'rec', isPub = tab === 'pub';
   document.body.classList.toggle('tab-rec', isRec);
   document.body.classList.toggle('tab-pub', isPub);
   $('tabPlay').classList.toggle('on', !isRec && !isPub);
   $('tabPub').classList.toggle('on', isPub);
   $('tabRec').classList.toggle('on', isRec);
-  if(isPub){ refreshPublicPlayers(); refreshPublicRooms(); }
+  if(isPub){ ensureIdentity(); syncNostr(); }
 }
 $('tabPlay').onclick = () => showTab('play');
 $('tabPub').onclick = () => showTab('pub');
 $('tabRec').onclick = () => showTab('rec');
-showTab('play'); renderRec(); renderRequests(); renderFriends();
-roomUI(false); syncChat();
-if(hashRoom()) rmsg('You were invited to a room. Enter a nickname, then tap Join room.');
+showTab('play'); renderRec(); renderAllLists(); renderThread();
 })();
 </script>
 </body>
