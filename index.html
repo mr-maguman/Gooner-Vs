@@ -55,10 +55,11 @@ input:disabled{opacity:.45}
 #stage{order:1}
 #result{order:2}
 #vidCard{order:3}
-#chatCard{order:4}
-#meterCard{order:5}
-#setCard{order:6}
-#camInfo{order:7}
+#roomCard{order:4}
+#chatCard{order:5}
+#meterCard{order:6}
+#setCard{order:7}
+#camInfo{order:8}
 @media (min-width:960px){
   .layout{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:20px;align-items:start}
   .col{display:flex;flex-direction:column;gap:16px;min-width:0}
@@ -105,7 +106,7 @@ body.out #arc{stroke:var(--out)}
 .id-box{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-size:.82rem;background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:9px 10px;user-select:all;word-break:break-all}
 
 /* chat */
-#chatLog{height:180px;overflow:auto;display:grid;gap:6px;align-content:start;font-size:.95rem;border:1px solid var(--line);border-radius:4px;padding:10px;background:var(--bg)}
+#chatLog,#nostrChatLog{height:220px;overflow:auto;display:grid;gap:6px;align-content:start;font-size:.95rem;border:1px solid var(--line);border-radius:4px;padding:10px;background:var(--bg)}
 .chat-msg{line-height:1.35}
 
 /* video */
@@ -125,14 +126,23 @@ details summary{cursor:pointer;color:var(--muted);font-size:.9rem}
 .set input[type=range]{width:100%;accent-color:var(--accent)}
 .chk{display:flex!important;align-items:center;gap:10px}
 .btn.ghost.on{background:var(--text);color:#151513;border-color:var(--text)}
+
+/* tabs */
 body:not(.tab-rec) .rec{display:none}
 body.tab-rec .layout{display:flex;flex-direction:column}
 body.tab-rec .layout .panel:not(.rec){display:none}
+
 body:not(.tab-pub) .pub{display:none}
 body.tab-pub .layout{display:flex;flex-direction:column}
 body.tab-pub .layout .panel:not(.pub){display:none}
-#recCard{order:6}
+
+body:not(.tab-chat) .nchat{display:none}
+body.tab-chat .layout{display:flex;flex-direction:column}
+body.tab-chat .layout .panel:not(.nchat){display:none}
+
+#recCard{order:1}
 #pubCard{order:1}
+#chatFeedCard{order:1}
 </style>
 </head>
 <body>
@@ -151,6 +161,7 @@ body.tab-pub .layout .panel:not(.pub){display:none}
     <div class="row">
       <button class="btn ghost on" id="tabPlay">Play</button>
       <button class="btn ghost" id="tabPub">Public</button>
+      <button class="btn ghost" id="tabChat">Chat</button>
       <button class="btn ghost" id="tabRec">Records</button>
     </div>
   </header>
@@ -160,9 +171,7 @@ body.tab-pub .layout .panel:not(.pub){display:none}
 
       <section class="panel pub" id="pubCard">
         <div class="head"><h2>Public &amp; friends (Nostr)</h2><span class="muted" id="mePubStatus">Hidden</span></div>
-        <label class="field">Nickname (not your real name)
-          <input id="myName" maxlength="16" placeholder="nickname"></label>
-        <div class="field">Your unique ID (auto-generated on Public)
+        <div class="field">Your unique ID (saved across refreshes)
           <div class="row">
             <div class="id-box" id="myUniqueId" style="flex:1">Not generated yet</div>
             <button class="btn ghost" id="copyMyId">Copy ID</button>
@@ -182,11 +191,24 @@ body.tab-pub .layout .panel:not(.pub){display:none}
         <div class="subhead">Incoming friend requests</div>
         <div id="requestsList" class="stack"></div>
 
-        <div class="subhead">Friends (click to chat)</div>
+        <div class="subhead">Friends</div>
         <div id="friendsList" class="stack"></div>
 
         <div class="subhead">Online right now</div>
         <div id="onlineList" class="stack"></div>
+      </section>
+
+      <section class="panel nchat" id="chatFeedCard">
+        <div class="head"><h2>Nostr friend chat</h2><span class="muted" id="nchatPeer">No friend selected</span></div>
+        <div class="row">
+          <select id="nchatFriendSel" aria-label="Choose friend"></select>
+          <button class="btn ghost" id="nchatRefresh">Sync</button>
+        </div>
+        <div id="nostrChatLog"></div>
+        <form id="nostrChatForm" class="row">
+          <input id="nostrChatIn" maxlength="200" placeholder="Message selected friend over Nostr..." autocomplete="off">
+          <button class="btn ghost" id="nostrChatSend">Send</button>
+        </form>
       </section>
 
       <section class="panel" id="vidCard">
@@ -237,7 +259,7 @@ body.tab-pub .layout .panel:not(.pub){display:none}
       <section class="panel" id="camInfo">
         <details>
           <summary>How the camera &amp; chat work</summary>
-          <p class="muted" style="margin-top:10px">Camera frames stay strictly on your device. Friend presence, friend requests, and friend chats are signed with your browser's Nostr key and sent over public Nostr relays. Only the recipient's pubkey is tagged on direct messages, though relay operators can still see relay metadata.</p>
+          <p class="muted" style="margin-top:10px">Camera frames stay strictly on your device. Room chat on the Play tab is only for your active room. The Chat tab is a separate Nostr friend feed routed over public Nostr relays.</p>
         </details>
       </section>
 
@@ -265,11 +287,19 @@ body.tab-pub .layout .panel:not(.pub){display:none}
         <div class="muted" id="resWhy"></div>
       </section>
 
+      <section class="panel" id="roomCard">
+        <div class="head"><h2>Room</h2><span class="muted" id="roomInfo">Not in a room</span></div>
+        <label class="field">Nickname (not your real name, saved on refresh)
+          <input id="myName" maxlength="16" placeholder="nickname"></label>
+        <p class="muted" id="roomMsg"></p>
+      </section>
+
       <section class="panel" id="chatCard">
-        <div class="head"><h2>Friend chat</h2><span class="muted" id="chatPeer">Select a friend</span></div>
+        <div class="head"><h2>Room chat</h2></div>
         <div id="chatLog"></div>
+        <p class="muted" id="chatNote" hidden>Chat is locked while a round is running. It opens again when the round is over.</p>
         <form id="chatForm" class="row">
-          <input id="chatIn" maxlength="200" placeholder="Message your selected friend..." autocomplete="off">
+          <input id="chatIn" maxlength="200" placeholder="Message" autocomplete="off">
           <button class="btn ghost" id="chatSend">Send</button>
         </form>
       </section>
@@ -306,6 +336,14 @@ $('no').onclick = () => { $('sorry').hidden = false; };
 const fmt = ms => { const s = Math.floor(ms/1000), m = Math.floor(s/60); return String(m).padStart(2,'0')+':'+String(s%60).padStart(2,'0'); };
 const clean = s => String(s||'').replace(/[^\w .\-]/g,'').trim().slice(0,16);
 
+// Persist nickname across refreshes
+const KEY_NICK = 'goonervs_nick';
+try{ $('myName').value = clean(localStorage.getItem(KEY_NICK) || ''); }catch(_){}
+$('myName').addEventListener('input', () => {
+  const v = clean($('myName').value);
+  try{ localStorage.setItem(KEY_NICK, v); }catch(_){}
+});
+
 function sample(){
   const v = $('cam');
   if(!S.stream || v.readyState < 2) return null;
@@ -328,6 +366,7 @@ function setState(st, why){
   document.body.classList.toggle('out', st==='OUT');
   $('stateLabel').textContent = st==='IN' ? 'You are in' : st==='WARN' ? 'Warning' : 'Out';
   $('why').textContent = why || '';
+  syncRoomChat();
 }
 function hbNow(c, now){ return Math.max(5, c.hb - Math.floor((now - S.startAt)/60000)*c.shrink); }
 const TAPWIN = 5000;
@@ -360,6 +399,7 @@ function finish(why){
   $('arc').style.strokeDashoffset = CIRC;
   setSettingsDisabled(false);
   $('clock').textContent = fmt(S.endAt - S.startAt);
+  syncRoomChat();
 }
 function tick(){
   const now = performance.now(), c = cfg();
@@ -442,6 +482,27 @@ addEventListener('keydown', e => {
   e.preventDefault(); beat();
 });
 
+// Original room chat (locked while round is running)
+function syncRoomChat(){
+  const locked = S.phase === 'running';
+  $('chatIn').disabled = locked;
+  $('chatSend').disabled = locked;
+  $('chatNote').hidden = !locked;
+}
+let lastRoomChat = 0;
+$('chatForm').onsubmit = e => {
+  e.preventDefault();
+  const t = $('chatIn').value.trim(), now = Date.now();
+  if(S.phase === 'running' || !t || now - lastRoomChat < 800) return;
+  lastRoomChat = now; $('chatIn').value = '';
+  const d = document.createElement('div'), b = document.createElement('b');
+  b.textContent = (clean($('myName').value) || 'player') + ': ';
+  d.append(b, t.slice(0,200));
+  $('chatLog').appendChild(d);
+  while($('chatLog').children.length > 100) $('chatLog').removeChild($('chatLog').firstChild);
+  $('chatLog').scrollTop = $('chatLog').scrollHeight;
+};
+
 const REC_KEY = 'goonervs_records';
 const emptyRec = () => ({best:0, count:0, total:0, wins:0, last:[]});
 function loadRec(){ try{ const r = JSON.parse(localStorage.getItem(REC_KEY)); if(r) return r; }catch(e){} return emptyRec(); }
@@ -454,13 +515,13 @@ function renderRec(){
   const r = loadRec(), box = $('recList'); box.textContent = '';
   [['Best time', r.best?fmt(r.best):'--:--'], ['Sessions', String(r.count)], ['Average', r.count?fmt(r.total/r.count):'--:--']].forEach(([a,b]) => {
     const d = document.createElement('div'); d.className='row'; d.style.justifyContent='space-between';
-    d.innerHTML = ''; const x = document.createElement('span'); x.className='muted'; x.textContent=a; const y=document.createElement('b'); y.textContent=b;
+    const x = document.createElement('span'); x.className='muted'; x.textContent=a; const y=document.createElement('b'); y.textContent=b;
     d.append(x,y); box.appendChild(d);
   });
 }
 $('recClear').onclick = () => { try{ localStorage.removeItem(REC_KEY); }catch(e){} renderRec(); };
 
-/* ===== NOSTR: UNIQUE ID, ONLINE LIST, FRIEND REQUESTS & FRIEND CHAT ===== */
+/* ===== NOSTR: PERSISTENT ID, ONLINE LIST, FRIEND REQUESTS & SEPARATE CHAT FEED ===== */
 const RELAYS = ['wss://relay.damus.io', 'wss://nos.lol', 'wss://relay.primal.net'];
 const TAG_ONLINE = 'goonervs-online-v2';
 const TAG_REQ = 'goonervs-freq-v2';
@@ -474,9 +535,9 @@ const KEY_SENT = 'goonervs_sent_v2';
 const N = {
   sk: null, pk: null, uid: '',
   online: false, hb: null,
-  users: new Map(),      // pk -> {pk, uid, name, ts}
-  incoming: new Map(),   // pk -> {pk, uid, name, ts}
-  threads: new Map(),    // pk -> [{fromMe, name, text, ts}]
+  users: new Map(),
+  incoming: new Map(),
+  threads: new Map(),
   activeFriend: null,
   seenIds: new Set(),
   sockets: []
@@ -529,22 +590,41 @@ function addFriend(pk, name, uid){
     list.push({pk, name:clean(name)||'player', uid:uid||''});
     saveFriends(list);
   }
-  if(!N.activeFriend) selectFriend(pk);
+  if(!N.activeFriend) N.activeFriend = pk;
+  syncFriendSelect();
   renderAllLists();
 }
 function removeFriend(pk){
   saveFriends(loadFriends().filter(f => f.pk !== pk));
-  if(N.activeFriend === pk){ N.activeFriend = null; $('chatPeer').textContent = 'Select a friend'; $('chatLog').textContent = ''; }
+  if(N.activeFriend === pk) N.activeFriend = null;
+  syncFriendSelect();
   renderAllLists();
+  renderNostrThread();
 }
-function selectFriend(pk){
-  N.activeFriend = pk;
-  const f = loadFriends().find(x => x.pk === pk);
-  const live = N.users.get(pk);
-  $('chatPeer').textContent = (live && live.name) || (f && f.name) || pk.slice(0,8);
-  renderThread();
-  renderAllLists();
+function syncFriendSelect(){
+  const friends = loadFriends();
+  const sel = $('nchatFriendSel'); sel.textContent = '';
+  if(!friends.length){
+    const o = document.createElement('option'); o.value = ''; o.textContent = 'No friends yet'; sel.appendChild(o);
+    $('nchatPeer').textContent = 'No friend selected';
+    return;
+  }
+  if(!N.activeFriend || !friends.some(f => f.pk === N.activeFriend)) N.activeFriend = friends[0].pk;
+  friends.forEach(f => {
+    const live = N.users.get(f.pk);
+    const o = document.createElement('option'); o.value = f.pk; o.textContent = (live && live.name) || f.name || f.pk.slice(0,8);
+    if(f.pk === N.activeFriend) o.selected = true;
+    sel.appendChild(o);
+  });
+  const cur = friends.find(f => f.pk === N.activeFriend);
+  const live = N.users.get(N.activeFriend);
+  $('nchatPeer').textContent = (live && live.name) || (cur && cur.name) || N.activeFriend.slice(0,8);
 }
+$('nchatFriendSel').onchange = e => {
+  N.activeFriend = e.target.value || null;
+  syncFriendSelect();
+  renderNostrThread();
+};
 
 function sendRelays(msg){
   const raw = JSON.stringify(msg);
@@ -610,29 +690,32 @@ function acceptReq(fromPk, name, uid){
   }, N.sk);
   sendRelays(['EVENT', ev]);
   N.incoming.delete(fromPk);
-  selectFriend(fromPk);
+  N.activeFriend = fromPk;
+  syncFriendSelect();
+  renderAllLists();
+  renderNostrThread();
 }
 function declineReq(fromPk){
   N.incoming.delete(fromPk);
   renderAllLists();
 }
 
-function pushMsg(peerPk, msg){
+function pushNostrMsg(peerPk, msg){
   const arr = N.threads.get(peerPk) || [];
   arr.push(msg);
   if(arr.length > 100) arr.shift();
   N.threads.set(peerPk, arr);
-  if(N.activeFriend === peerPk) renderThread();
+  if(N.activeFriend === peerPk) renderNostrThread();
 }
-function renderThread(){
-  const log = $('chatLog'); log.textContent = '';
+function renderNostrThread(){
+  const log = $('nostrChatLog'); log.textContent = '';
   if(!N.activeFriend){
-    const p = document.createElement('p'); p.className = 'muted'; p.textContent = 'Open Public → Friends and pick a friend to chat.';
+    const p = document.createElement('p'); p.className = 'muted'; p.textContent = 'Add a friend on the Public tab to chat here.';
     log.appendChild(p); return;
   }
   const arr = N.threads.get(N.activeFriend) || [];
   if(!arr.length){
-    const p = document.createElement('p'); p.className = 'muted'; p.textContent = 'No messages yet.';
+    const p = document.createElement('p'); p.className = 'muted'; p.textContent = 'No messages with this friend yet.';
     log.appendChild(p); return;
   }
   arr.forEach(m => {
@@ -643,9 +726,9 @@ function renderThread(){
   });
   log.scrollTop = log.scrollHeight;
 }
-$('chatForm').onsubmit = e => {
+$('nostrChatForm').onsubmit = e => {
   e.preventDefault();
-  const txt = $('chatIn').value.trim();
+  const txt = $('nostrChatIn').value.trim();
   if(!txt || !N.activeFriend) return;
   const t = ensureIdentity(); if(!t) return;
   const ev = t.finalizeEvent({
@@ -656,8 +739,8 @@ $('chatForm').onsubmit = e => {
   }, N.sk);
   sendRelays(['EVENT', ev]);
   N.seenIds.add(ev.id);
-  pushMsg(N.activeFriend, {fromMe:true, name:'You', text:txt.slice(0,200), ts:ev.created_at});
-  $('chatIn').value = '';
+  pushNostrMsg(N.activeFriend, {fromMe:true, name:'You', text:txt.slice(0,200), ts:ev.created_at});
+  $('nostrChatIn').value = '';
 };
 
 function renderAllLists(){
@@ -666,7 +749,6 @@ function renderAllLists(){
   const friendSet = new Set(friends.map(f => f.pk));
   const sentSet = new Set(loadSent());
 
-  // Incoming requests
   const reqBox = $('requestsList'); reqBox.textContent = '';
   const reqs = Array.from(N.incoming.values()).filter(r => !friendSet.has(r.pk));
   if(!reqs.length){ const p=document.createElement('p'); p.className='muted'; p.textContent='No pending requests.'; reqBox.appendChild(p); }
@@ -682,7 +764,6 @@ function renderAllLists(){
     acts.append(a,d); row.append(meta,acts); reqBox.appendChild(row);
   });
 
-  // Friends
   const fBox = $('friendsList'); fBox.textContent = '';
   if(!friends.length){ const p=document.createElement('p'); p.className='muted'; p.textContent='No friends added yet.'; fBox.appendChild(p); }
   friends.forEach(f => {
@@ -690,16 +771,15 @@ function renderAllLists(){
     const online = live && (nowSec - live.ts <= 180);
     const row = document.createElement('div'); row.className = 'pub-item';
     const meta = document.createElement('div'); meta.className = 'pub-meta';
-    const nm = document.createElement('span'); nm.className = 'pub-name'; nm.textContent = (live?live.name:f.name) + (N.activeFriend===f.pk?' · chatting':'');
+    const nm = document.createElement('span'); nm.className = 'pub-name'; nm.textContent = (live?live.name:f.name);
     const id = document.createElement('span'); id.className = 'pub-id'; id.textContent = (f.uid||f.pk.slice(0,12)) + ' · ' + (online?'Online':'Offline');
     meta.append(nm,id);
     const acts = document.createElement('div'); acts.className = 'pub-actions';
-    const c = document.createElement('button'); c.className='btn ghost'; c.style.width='auto'; c.textContent='Chat'; c.onclick=()=>{ selectFriend(f.pk); showTab('play'); };
+    const c = document.createElement('button'); c.className='btn ghost'; c.style.width='auto'; c.textContent='Open chat'; c.onclick=()=>{ N.activeFriend=f.pk; syncFriendSelect(); renderNostrThread(); showTab('chat'); };
     const r = document.createElement('button'); r.className='btn ghost'; r.style.width='auto'; r.textContent='Remove'; r.onclick=()=>removeFriend(f.pk);
     acts.append(c,r); row.append(meta,acts); fBox.appendChild(row);
   });
 
-  // Online right now
   const oBox = $('onlineList'); oBox.textContent = '';
   const onlineUsers = Array.from(N.users.values()).filter(u => nowSec - u.ts <= 180).sort((a,b)=>b.ts-a.ts);
   if(!onlineUsers.length){ const p=document.createElement('p'); p.className='muted'; p.textContent='Nobody else is showing online right now.'; oBox.appendChild(p); }
@@ -715,7 +795,7 @@ function renderAllLists(){
     const acts = document.createElement('div'); acts.className = 'pub-actions';
     if(!isMe){
       if(isFriend){
-        const c = document.createElement('button'); c.className='btn ghost'; c.style.width='auto'; c.textContent='Chat'; c.onclick=()=>{ selectFriend(u.pk); showTab('play'); };
+        const c = document.createElement('button'); c.className='btn ghost'; c.style.width='auto'; c.textContent='Chat'; c.onclick=()=>{ N.activeFriend=u.pk; syncFriendSelect(); renderNostrThread(); showTab('chat'); };
         acts.appendChild(c);
       } else {
         const b = document.createElement('button'); b.className='btn ghost'; b.style.width='auto';
@@ -733,6 +813,7 @@ function syncNostr(){
   N.sockets.forEach(ws => { try{ ws.close(); }catch(_){} });
   N.sockets = [];
   N.users.clear();
+  syncFriendSelect();
   renderAllLists();
   const sinceOnline = Math.floor(Date.now()/1000) - 180;
   const sinceInbox = Math.floor(Date.now()/1000) - 86400;
@@ -760,12 +841,12 @@ function syncNostr(){
           const tagT = (tags.find(x => Array.isArray(x) && x[0]==='t') || [])[1];
 
           if(tagT === TAG_ONLINE){
-            if(!ev.content){ N.users.delete(ev.pubkey); renderAllLists(); return; }
+            if(!ev.content){ N.users.delete(ev.pubkey); syncFriendSelect(); renderAllLists(); return; }
             const d = JSON.parse(ev.content);
             const prev = N.users.get(ev.pubkey);
             if(!prev || ev.created_at >= prev.ts){
               N.users.set(ev.pubkey, {pk:ev.pubkey, uid:String(d.uid||'').slice(0,20), name:clean(d.name)||'player', ts:ev.created_at});
-              renderAllLists();
+              syncFriendSelect(); renderAllLists();
             }
           } else if(tagT === TAG_REQ && ev.pubkey !== N.pk && ev.content){
             const d = JSON.parse(ev.content);
@@ -783,7 +864,7 @@ function syncNostr(){
             N.seenIds.add(ev.id);
             const d = JSON.parse(ev.content);
             if(d && typeof d.text === 'string'){
-              pushMsg(ev.pubkey, {fromMe:false, name:clean(d.name)||'friend', text:d.text.slice(0,200), ts:ev.created_at});
+              pushNostrMsg(ev.pubkey, {fromMe:false, name:clean(d.name)||'friend', text:d.text.slice(0,200), ts:ev.created_at});
             }
           }
         }catch(_){}
@@ -798,14 +879,8 @@ $('searchIdBtn').onclick = () => {
   const q = $('searchIdIn').value.trim().toLowerCase();
   if(!q) return;
   const match = Array.from(N.users.values()).find(u => u.uid.toLowerCase() === q || u.pk.toLowerCase() === q);
-  if(match){
-    sendFriendReq(match.pk, match.name, match.uid);
-    return;
-  }
-  if(/^[0-9a-f]{64}$/.test(q)){
-    sendFriendReq(q, q.slice(0,8), '');
-    return;
-  }
+  if(match){ sendFriendReq(match.pk, match.name, match.uid); return; }
+  if(/^[0-9a-f]{64}$/.test(q)){ sendFriendReq(q, q.slice(0,8), ''); return; }
   $('mePubMsg').textContent = 'User not found in online list. Ask them to click Show me online, or paste their 64-hex ID.';
 };
 $('copyMyId').onclick = async () => {
@@ -816,20 +891,30 @@ $('copyMyId').onclick = async () => {
 $('mePubAdd').onclick = showMeOnline;
 $('mePubRemove').onclick = hideMe;
 $('mePubRefresh').onclick = syncNostr;
+$('nchatRefresh').onclick = syncNostr;
 
 function showTab(tab){
-  const isRec = tab === 'rec', isPub = tab === 'pub';
+  const isRec = tab === 'rec', isPub = tab === 'pub', isChat = tab === 'chat';
   document.body.classList.toggle('tab-rec', isRec);
   document.body.classList.toggle('tab-pub', isPub);
-  $('tabPlay').classList.toggle('on', !isRec && !isPub);
+  document.body.classList.toggle('tab-chat', isChat);
+  $('tabPlay').classList.toggle('on', !isRec && !isPub && !isChat);
   $('tabPub').classList.toggle('on', isPub);
+  $('tabChat').classList.toggle('on', isChat);
   $('tabRec').classList.toggle('on', isRec);
-  if(isPub){ ensureIdentity(); syncNostr(); }
+  if(isPub || isChat){ ensureIdentity(); syncNostr(); }
 }
 $('tabPlay').onclick = () => showTab('play');
 $('tabPub').onclick = () => showTab('pub');
+$('tabChat').onclick = () => showTab('chat');
 $('tabRec').onclick = () => showTab('rec');
-showTab('play'); renderRec(); renderAllLists(); renderThread();
+showTab('play');
+ensureIdentity();
+renderRec();
+syncFriendSelect();
+renderAllLists();
+renderNostrThread();
+syncRoomChat();
 })();
 </script>
 </body>
