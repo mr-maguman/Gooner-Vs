@@ -657,6 +657,7 @@ function sendRelays(msg){
 }
 
 function publishOnline(open){
+  if(open && hiddenNow) return;
   const t = ensureIdentity(); if(!t) return;
   const ev = t.finalizeEvent({
     kind: 30078,
@@ -666,23 +667,37 @@ function publishOnline(open){
   }, N.sk);
   sendRelays(['EVENT', ev]);
 }
-function showMeOnline(){
-  ensureIdentity();
+const KEY_HIDDEN = 'goonervs_hidden';
+let hiddenNow = false;
+try{ hiddenNow = localStorage.getItem(KEY_HIDDEN) === '1'; }catch(_){}
+
+function updateStatus(){
+  $('mePubStatus').textContent = hiddenNow ? 'Hidden' : 'Online';
+  $('mePubAdd').hidden = !hiddenNow;
+  $('mePubRemove').hidden = hiddenNow;
+}
+function goOnline(){
+  updateStatus();
+  if(hiddenNow || $('app').hidden) return;
   N.online = true;
-  $('mePubStatus').textContent = 'Online';
-  $('mePubMsg').textContent = 'Your ID is live on relays.';
   publishOnline(true);
   clearInterval(N.hb);
-  N.hb = setInterval(() => { if(N.online) publishOnline(true); }, 25000);
-  setTimeout(syncNostr, 700);
+  N.hb = setInterval(() => publishOnline(true), 25000);
+}
+function setHidden(v){
+  hiddenNow = v;
+  try{ localStorage.setItem(KEY_HIDDEN, v ? '1' : '0'); }catch(_){}
+}
+function showMeOnline(){
+  setHidden(false);
+  goOnline();
 }
 function hideMe(){
-  clearInterval(N.hb); N.hb = null;
-  const was = N.online; N.online = false;
-  $('mePubStatus').textContent = 'Hidden';
-  if(was) publishOnline(false);
-  $('mePubMsg').textContent = 'Hidden from online list.';
-  setTimeout(syncNostr, 500);
+  setHidden(true);
+  clearInterval(N.hb);
+  N.online = false;
+  updateStatus();
+  publishOnline(false);
 }
 
 function sendFriendReq(targetPk, targetName, targetUid){
@@ -942,6 +957,17 @@ syncRoomChat();
 syncNostr();
 document.addEventListener('visibilitychange', () => { if(!document.hidden) syncNostr(); });
 setInterval(renderAllLists, 30000);
+$('yes').addEventListener('click', goOnline);
+updateStatus();
+document.addEventListener('visibilitychange', () => { if(!document.hidden && N.online) publishOnline(true); });
+addEventListener('pagehide', () => { if(N.online) publishOnline(false); });
+addEventListener('pageshow', e => { if(e.persisted) goOnline(); });
+addEventListener('storage', e => {
+  if(e.key !== KEY_HIDDEN) return;
+  hiddenNow = e.newValue === '1';
+  if(hiddenNow){ clearInterval(N.hb); N.online = false; updateStatus(); }
+  else goOnline();
+});
 })();
 </script>
 </body>
