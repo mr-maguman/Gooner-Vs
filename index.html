@@ -171,6 +171,9 @@ body.tab-chat .layout .panel:not(.nchat){display:none}
 
       <section class="panel pub" id="pubCard">
         <div class="head"><h2>Public &amp; friends (Nostr)</h2><span class="muted" id="mePubStatus">Hidden</span></div>
+        <label class="field">Public nickname
+          <input class="pubNick" maxlength="16" placeholder="nickname"></label>
+        <p class="muted">Messages are encrypted. Nicknames, who you message and when are still public.</p>
         <div class="field">Your unique ID (saved across refreshes)
           <div class="row">
             <div class="id-box" id="myUniqueId" style="flex:1">Not generated yet</div>
@@ -200,6 +203,9 @@ body.tab-chat .layout .panel:not(.nchat){display:none}
 
       <section class="panel nchat" id="chatFeedCard">
         <div class="head"><h2>Nostr friend chat</h2><span class="muted" id="nchatPeer">No friend selected</span></div>
+        <label class="field">Public nickname
+  <input class="pubNick" maxlength="16" placeholder="nickname"></label>
+<p class="muted">Messages are encrypted. Nicknames, who you message and when are still public.</p>
         <div class="row">
           <select id="nchatFriendSel" aria-label="Choose friend"></select>
           <button class="btn ghost" id="nchatRefresh">Sync</button>
@@ -552,6 +558,19 @@ const fromHex = h => {
 };
 const lib = () => (window.NostrTools && window.NostrTools.finalizeEvent) ? window.NostrTools : null;
 
+const KEY_PUBNICK = 'goonervs_pubnick';
+const pubNicks = document.querySelectorAll('.pubNick');
+const pubName = () => clean(pubNicks[0].value) || 'player';
+try{ const v = clean(localStorage.getItem(KEY_PUBNICK) || ''); pubNicks.forEach(i => i.value = v); }catch(_){}
+pubNicks.forEach(input => {
+  input.addEventListener('input', () => {
+    pubNicks.forEach(o => { if(o !== input) o.value = input.value; });
+    try{ localStorage.setItem(KEY_PUBNICK, clean(input.value)); }catch(_){}
+  });
+  input.addEventListener('change', () => { if(N.online) publishOnline(true); });
+});
+const convKey = pk => lib().nip44.v2.utils.getConversationKey(N.sk, pk);
+  
 function ensureIdentity(){
   const t = lib();
   if(!t) return null;
@@ -643,7 +662,7 @@ function publishOnline(open){
     kind: 30078,
     created_at: Math.floor(Date.now()/1000),
     tags: [['d', 'goonervs-presence'], ['t', TAG_ONLINE]],
-    content: open ? JSON.stringify({uid: N.uid, name: clean($('myName').value) || 'player'}) : ''
+    content: open ? JSON.stringify({uid: N.uid,name: pubName()}) : ''
   }, N.sk);
   sendRelays(['EVENT', ev]);
 }
@@ -672,7 +691,7 @@ function sendFriendReq(targetPk, targetName, targetUid){
     kind: 30078,
     created_at: Math.floor(Date.now()/1000),
     tags: [['d', 'req-' + N.pk + '-' + targetPk], ['t', TAG_REQ], ['p', targetPk]],
-    content: JSON.stringify({uid: N.uid, name: clean($('myName').value) || 'player'})
+    content: JSON.stringify({uid: N.uid, name: pubName()})
   }, N.sk);
   sendRelays(['EVENT', ev]);
   const sent = loadSent(); if(!sent.includes(targetPk)){ sent.push(targetPk); saveSent(sent); }
@@ -686,7 +705,7 @@ function acceptReq(fromPk, name, uid){
     kind: 30078,
     created_at: Math.floor(Date.now()/1000),
     tags: [['d', 'ack-' + N.pk + '-' + fromPk], ['t', TAG_ACK], ['p', fromPk]],
-    content: JSON.stringify({uid: N.uid, name: clean($('myName').value) || 'player'})
+    content: JSON.stringify({uid: N.uid, name: pubName()})
   }, N.sk);
   sendRelays(['EVENT', ev]);
   N.incoming.delete(fromPk);
@@ -734,8 +753,10 @@ $('nostrChatForm').onsubmit = e => {
   const ev = t.finalizeEvent({
     kind: 30078,
     created_at: Math.floor(Date.now()/1000),
-    tags: [['t', TAG_DM], ['p', N.activeFriend]],
-    content: JSON.stringify({name: clean($('myName').value) || 'player', text: txt.slice(0, 200)})
+       tags: [['d', 'dm-' + crypto.randomUUID()], ['t', TAG_DM], ['p', N.activeFriend]],
+    content: lib().nip44.v2.encrypt(
+      JSON.stringify({name: pubName(), text: txt.slice(0, 200)}),
+      convKey(N.activeFriend))
   }, N.sk);
   sendRelays(['EVENT', ev]);
   N.seenIds.add(ev.id);
@@ -862,7 +883,7 @@ function syncNostr(){
           } else if(tagT === TAG_DM && ev.pubkey !== N.pk && ev.content){
             if(N.seenIds.has(ev.id)) return;
             N.seenIds.add(ev.id);
-            const d = JSON.parse(ev.content);
+            const d = JSON.parse(lib().nip44.v2.decrypt(ev.content, convKey(ev.pubkey)));
             if(d && typeof d.text === 'string'){
               pushNostrMsg(ev.pubkey, {fromMe:false, name:clean(d.name)||'friend', text:d.text.slice(0,200), ts:ev.created_at});
             }
