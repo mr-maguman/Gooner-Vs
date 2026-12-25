@@ -208,7 +208,7 @@ body.tab-chat .layout .panel:not(.nchat){display:none}
 <p class="muted">Messages are encrypted. Nicknames, who you message and when are still public.</p>
         <div class="row">
           <select id="nchatFriendSel" aria-label="Choose friend"></select>
-          <button class="btn ghost" id="nchatRefresh">Sync</button>
+         
         </div>
         <div id="nostrChatLog"></div>
         <form id="nostrChatForm" class="row">
@@ -841,7 +841,8 @@ function syncNostr(){
   const subO = 'gvo' + Math.random().toString(36).slice(2,8);
   const subI = 'gvi' + Math.random().toString(36).slice(2,8);
 
-  RELAYS.forEach(url => {
+  const mine = N.sockets;
+  RELAYS.forEach(function connect(url){
     try{
       const ws = new WebSocket(url);
       N.sockets.push(ws);
@@ -891,7 +892,9 @@ function syncNostr(){
         }catch(_){}
       };
       ws.onerror = () => {};
-      setTimeout(() => { try{ ws.close(); }catch(_){} }, 4500);
+     ws.onclose = () => {
+  if(N.sockets === mine) setTimeout(() => { if(N.sockets === mine) connect(url); }, 5000);
+}; 
     }catch(_){}
   });
 }
@@ -912,7 +915,7 @@ $('copyMyId').onclick = async () => {
 $('mePubAdd').onclick = showMeOnline;
 $('mePubRemove').onclick = hideMe;
 $('mePubRefresh').onclick = syncNostr;
-$('nchatRefresh').onclick = syncNostr;
+
 
 function showTab(tab){
   const isRec = tab === 'rec', isPub = tab === 'pub', isChat = tab === 'chat';
@@ -923,7 +926,7 @@ function showTab(tab){
   $('tabPub').classList.toggle('on', isPub);
   $('tabChat').classList.toggle('on', isChat);
   $('tabRec').classList.toggle('on', isRec);
-  if(isPub || isChat){ ensureIdentity(); syncNostr(); }
+ 
 }
 $('tabPlay').onclick = () => showTab('play');
 $('tabPub').onclick = () => showTab('pub');
@@ -936,6 +939,9 @@ syncFriendSelect();
 renderAllLists();
 renderNostrThread();
 syncRoomChat();
+syncNostr();
+document.addEventListener('visibilitychange', () => { if(!document.hidden) syncNostr(); });
+setInterval(renderAllLists, 30000);
 })();
 </script>
 </body>
